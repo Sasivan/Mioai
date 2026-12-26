@@ -41,6 +41,19 @@
     panel: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M14 4v16"/></svg>`,
     stop: `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`,
     refresh: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg>`,
+    image: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/></svg>`,
+    paperclip: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-9.2 9.2a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.5 3.5 0 0 1 5 5l-9.2 9.2a1.5 1.5 0 0 1-2.2-2.2l8.5-8.5"/></svg>`,
+    scan: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>`,
+    tasks: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>`,
+    trace: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h4l2-5 4 10 2-5h4"/></svg>`,
+    play: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5l11 7-11 7z"/></svg>`,
+    pause: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg>`,
+    brain: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 4a3 3 0 0 0-3 3v.5A2.5 2.5 0 0 0 4 10a2.5 2.5 0 0 0 1 2 3 3 0 0 0 .5 4.5 3 3 0 0 0 3 2.5h1V4zM14.5 4a3 3 0 0 1 3 3v.5A2.5 2.5 0 0 1 20 10a2.5 2.5 0 0 1-1 2 3 3 0 0 1-.5 4.5 3 3 0 0 1-3 2.5h-1V4z"/></svg>`,
+    audio: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
+    video: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="14" height="12" rx="2"/><path d="M17 10l4-2.5v9L17 14"/></svg>`,
+    bookmark: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a1 1 0 0 1 1 1v16l-8-4-8 4V5a1 1 0 0 1 1-1z"/></svg>`,
+    undo: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M3 13a9 9 0 0 1 15.36-6.36L21 9"/></svg>`,
+    redo: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M21 13a9 9 0 0 0-15.36-6.36L3 9"/></svg>`,
   };
 
   const STYLE_NOTES = {
@@ -70,7 +83,9 @@
   ];
 
   const AGENTS = [
-    { id: "default", label: "Agent", hint: "Default agent. Can create files in the right panel." },
+    { id: "chat", label: "Chat", hint: "Direct answers and conversation" },
+    { id: "agent", label: "Agent", hint: "Plans steps, builds code and files" },
+    { id: "think", label: "Think", hint: "Deeper reasoning before answering" },
   ];
   const PERMISSIONS = [
     { id: "manual", label: "Manual" },
@@ -85,7 +100,7 @@
   }
 
   const LEFT_TABS = ["logs", "models"];
-  const LEFT_SECTIONS = ["chat", "api", "skills", "media"];
+  const LEFT_SECTIONS = ["chat", "api", "skills", "media", "connectors"];
   const MODEL_FILTERS = [
     { id: "all", label: "ALL" },
     { id: "image", label: "IMAGE" },
@@ -101,7 +116,11 @@
     messages: [],
     busy: false,
     streamAbort: null,
+    runs: new Map(),
+    viewKey: "",
     canvas: { open: false, msgId: null, idx: 0, mode: "preview", renderToken: 0 },
+    canvasHistory: [],
+    canvasCursor: -1,
     canvasW: 0,
     docCache: {},
     leftTab: "logs",
@@ -117,8 +136,31 @@
     mediaGiven: [],
     mediaCreated: {},
     mediaLoaded: false,
+    virtualPreviewMsg: null,
+    confirmAction: null,
+    connectors: {
+      googleUser: null,
+      googleToken: null,
+      googleLoading: false,
+      driveFiles: [],
+      driveLoading: false,
+      driveQuery: "",
+      gmailMessages: [],
+      gmailLoading: false,
+      gmailQuery: "",
+      githubToken: "",
+      githubRepos: [],
+      githubLoading: false,
+      githubQuery: "topic:artificial-intelligence",
+      tab: {
+        drive: "browse",
+        gmail: "search",
+        github: "search",
+      },
+    },
     openLogs: new Set(),
     openDrafts: {},
+    openWork: new Set(),
     dialog: null,
     dialogNotice: null,
     testsRunning: false,
@@ -126,14 +168,20 @@
     benchModel: "auto",
     keyVisible: false,
     webSearch: false,
-    agent: "default",
-    permission: "ask",
+    agent: "chat",
+    permission: "manual",
+    attachments: [],
+    pendingAnalyzePrompt: "",
+    mediaMode: "",
     slashOpen: false,
     panelOpen: false,
     panelTab: "preview",
     term: { lines: [], running: false, abort: null, cwd: "", hist: [], hi: 0 },
     browser: { url: "" },
+    ports: [],
     files: { path: "", entries: [], open: null },
+    tasks: { items: [], stats: null, timer: null, loading: false, openResult: new Set() },
+    memory: { items: [], stats: { total: 0, facts: 0, turns: 0 }, query: "", bloodBrowser: false },
   };
 
   /* ============================ Small helpers ============================ */
@@ -273,8 +321,9 @@
       const p = JSON.parse(localStorage.getItem(STORAGE.prefs) || "{}");
       if (typeof p.model === "string" && p.model) S.model = p.model;
       S.webSearch = !!p.webSearch;
-      if (typeof p.agent === "string" && p.agent) S.agent = p.agent;
-      if (typeof p.permission === "string" && p.permission) S.permission = p.permission;
+      if (typeof p.agent === "string" && AGENTS.some((a) => a.id === p.agent)) S.agent = p.agent;
+      else if (p.agent === "default") S.agent = "chat";
+      if (typeof p.permission === "string" && PERMISSIONS.some((x) => x.id === p.permission)) S.permission = p.permission;
       if (LEFT_TABS.includes(p.leftTab)) S.leftTab = p.leftTab;
       if (LEFT_SECTIONS.includes(p.leftSection)) S.leftSection = p.leftSection;
       if (MODEL_FILTERS.some((f) => f.id === p.modelFilter)) S.modelFilter = p.modelFilter;
@@ -295,8 +344,6 @@
           agent: S.agent,
           permission: S.permission,
           webSearch: S.webSearch,
-          agent: S.agent,
-          permission: S.permission,
           leftTab: S.leftTab,
           leftSection: S.leftSection,
           modelFilter: S.modelFilter,
@@ -410,8 +457,10 @@
 
   function chatRowHtml(c) {
     const active = c.id === S.chatId && S.leftSection === "chat";
-    return `<div class="sb-row${active ? " active" : ""}" data-chat-row="${esc(c.id)}">
-      <button class="sb-row-main" type="button" data-open-chat="${esc(c.id)}" title="${esc(c.title || "New chat")}">
+    const running = isChatBusy(c.id);
+    return `<div class="sb-row${active ? " active" : ""}${running ? " running" : ""}" data-chat-row="${esc(c.id)}">
+      <button class="sb-row-main" type="button" data-open-chat="${esc(c.id)}" title="${esc(c.title || "New chat")}${running ? " (running…)" : ""}">
+        ${running ? `<span class="sb-run-dot" aria-label="Running"></span>` : ""}
         <span class="sb-text">${esc(c.title || "New chat")}</span>
       </button>
       <button class="sb-more" type="button" data-chat-menu="${esc(c.id)}" title="Chat options" aria-label="Chat options">${ICONS.more}</button>
@@ -479,28 +528,79 @@
 
   function resetChatView() {
     S.openDrafts = {};
+    S.openWork.clear();
     S.canvas.msgId = null;
+    S.virtualPreviewMsg = null;
+    S.attachments = [];
+    S.mediaMode = "";
+    S.pendingAnalyzePrompt = "";
+    renderComposerAttachments();
     if (S.panelOpen && S.panelTab === "preview") S.panelOpen = false;
+  }
+
+  function activeRunKey() {
+    if (S.chatId && S.runs.has(S.chatId)) return S.chatId;
+    if (S.viewKey && S.runs.has(S.viewKey)) return S.viewKey;
+    return "";
+  }
+
+  function isChatBusy(chatId) {
+    if (!chatId) return false;
+    return S.runs.has(chatId);
+  }
+
+  function isActiveChatBusy() {
+    return !!activeRunKey();
+  }
+
+  function stopChatRun(chatId) {
+    const key = chatId && S.runs.has(chatId) ? chatId : activeRunKey();
+    const run = key ? S.runs.get(key) : null;
+    if (!run) return false;
+    run.abortedByUser = true;
+    try {
+      run.abort.abort();
+    } catch {}
+    return true;
   }
 
   async function openChat(id) {
     if (!id) return;
-    if (S.busy) {
-      toast("Wait for the current answer to finish.", "err");
-      return;
-    }
-    try {
-      const data = await api(`/api/chats/${encodeURIComponent(id)}`);
-      const chat = data.chat;
-      S.chatId = chat.id;
+    // Allow switching freely between chats — if a chat is already streaming in parallel, show its live state!
+    const liveRun = S.runs.get(id);
+    if (liveRun) {
+      S.chatId = id;
+      S.viewKey = id;
       S.pendingProjectId = null;
-      S.messages = (chat.messages || []).map((m) => ({ ...m, streaming: false, events: undefined }));
+      S.messages = liveRun.messagesRef;
       S.leftSection = "chat";
       resetChatView();
       savePrefs();
       renderLeftNav();
       renderSidebar();
       renderChatThread();
+      setComposerBusy(true);
+      renderPanel();
+      applyCanvasLayout();
+      closeSidebarDrawer();
+      scrollChat(true);
+      return;
+    }
+    try {
+      const data = await api(`/api/chats/${encodeURIComponent(id)}`);
+      const chat = data.chat;
+      S.chatId = chat.id;
+      S.viewKey = chat.id;
+      S.pendingProjectId = null;
+      const runNow = S.runs.get(chat.id);
+      S.messages = runNow ? runNow.messagesRef : (chat.messages || []).map((m) => ({ ...m, streaming: false, events: undefined }));
+      S.leftSection = "chat";
+      resetChatView();
+      savePrefs();
+      renderLeftNav();
+      renderSidebar();
+      renderChatThread();
+      setComposerBusy(isActiveChatBusy());
       renderPanel();
       applyCanvasLayout();
       closeSidebarDrawer();
@@ -513,11 +613,8 @@
   }
 
   function newChat(projectId = null) {
-    if (S.busy) {
-      toast("Wait for the current answer to finish.", "err");
-      return;
-    }
     S.chatId = null;
+    S.viewKey = "";
     S.pendingProjectId = projectId || null;
     S.messages = [];
     S.leftSection = "chat";
@@ -527,7 +624,8 @@
     renderLeftNav();
     renderSidebar();
     renderChatThread();
-            renderPanel();
+    setComposerBusy(false);
+    renderPanel();
     applyCanvasLayout();
     closeSidebarDrawer();
     const ta = $("#chatInput");
@@ -547,16 +645,32 @@
       loadMedia();
     } else if (page === "skills") {
       renderSkills();
+    } else if (page === "connectors") {
+      renderConnectors();
     }
   }
 
-  function savedMessages() {
-    return S.messages
+  function savedMessages(list = S.messages) {
+    return (list || [])
       .filter((m) => !m.streaming && (m.role === "user" || m.role === "assistant"))
       .map((m) => ({
         id: m.id,
         role: m.role,
         content: m.content || "",
+        ...(Array.isArray(m.attachments) && m.attachments.length
+          ? {
+              attachments: m.attachments.map((a) => ({
+                id: a.id,
+                kind: a.kind,
+                name: a.name,
+                mime: a.mime,
+                size: a.size,
+                ...(a.url ? { url: a.url } : {}),
+                ...(a.kind === "image" && !a.url && a.dataUrl && a.dataUrl.length <= 2000000 ? { dataUrl: a.dataUrl } : {}),
+                ...(a.kind === "file" && !a.url && typeof a.text === "string" ? { text: a.text.slice(0, 24000) } : {}),
+              })),
+            }
+          : {}),
         ...(m.meta ? { meta: m.meta } : {}),
         ...(m.error ? { error: m.error } : {}),
         ...(m.usage ? { usage: m.usage } : {}),
@@ -566,35 +680,53 @@
       }));
   }
 
-  async function ensureChat(firstText) {
-    if (S.chatId) return S.chatId;
+  async function ensureChat(firstText, opts = {}) {
+    if (opts.chatId) return opts.chatId;
+    if (!opts.forceNew && S.chatId) return S.chatId;
     const data = await api("/api/chats", {
       method: "POST",
-      body: { title: String(firstText || "New chat").slice(0, 70), projectId: S.pendingProjectId || null, model: S.model, style: S.style },
+      body: {
+        title: String(firstText || "New chat").slice(0, 70),
+        projectId: opts.projectId ?? S.pendingProjectId ?? null,
+        model: opts.model || S.model,
+        style: opts.style ?? S.style,
+      },
     });
-    S.chatId = data.chat.id;
-    S.pendingProjectId = null;
-    S.chats = [data.chat, ...S.chats.filter((c) => c.id !== data.chat.id)];
-    savePrefs();
+    const cid = data.chat.id;
+    if (!opts.silent) {
+      S.chatId = cid;
+      S.viewKey = cid;
+      S.pendingProjectId = null;
+      savePrefs();
+    }
+    S.chats = [data.chat, ...S.chats.filter((c) => c.id !== cid)];
     renderSidebar();
-    return S.chatId;
+    return cid;
   }
 
-  /** Save the open chat and its messages to the server database. */
-  async function persistCurrentChat({ userText = "" } = {}) {
-    const msgs = savedMessages();
-    if (!msgs.length && !S.chatId) return;
+  /** Save a specific chat and its messages without touching a different open chat. */
+  async function persistChat(chatId, messagesList, { userText = "", model = S.model, style = S.style, projectId = null } = {}) {
+    const msgs = savedMessages(messagesList);
+    if (!msgs.length && !chatId) return "";
     try {
-      const id = await ensureChat(userText || msgs.find((m) => m.role === "user")?.content || "New chat");
-      const data = await api(`/api/chats/${encodeURIComponent(id)}/messages`, { method: "PUT", body: { messages: msgs, model: S.model, style: S.style } });
+      const id = chatId || (await ensureChat(userText || msgs.find((m) => m.role === "user")?.content || "New chat", { forceNew: true, silent: true, model, style, projectId }));
+      const data = await api(`/api/chats/${encodeURIComponent(id)}/messages`, { method: "PUT", body: { messages: msgs, model, style } });
       const idx = S.chats.findIndex((c) => c.id === data.chat.id);
       if (idx >= 0) S.chats[idx] = data.chat;
       else S.chats.unshift(data.chat);
       S.chats.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-      S.chatId = data.chat.id;
-      savePrefs();
+      if (S.chatId === data.chat.id) savePrefs();
       renderSidebar();
-    } catch {}
+      loadMedia();
+      return data.chat.id;
+    } catch {
+      return chatId || "";
+    }
+  }
+
+  /** Save the open chat and its messages to the server database. */
+  async function persistCurrentChat({ userText = "" } = {}) {
+    return persistChat(S.chatId, S.messages, { userText, model: S.model, style: S.style, projectId: S.pendingProjectId });
   }
 
   /* ---------- Context menu ---------- */
@@ -615,7 +747,15 @@
     S.menuAnchor = anchor;
     const list = items.filter(Boolean);
     m.innerHTML = list
-      .map((it, i) => `<button class="cd-item${it.danger ? " danger" : ""}" type="button" role="menuitem" data-cd-index="${i}">${it.icon || ""}<span>${esc(it.label)}</span></button>`)
+      .map((it, i) => {
+        if (it.divider) return `<div class="cd-sep" role="separator"></div>`;
+        const trail = it.checked
+          ? `<span class="cd-check">${ICONS.check}</span>`
+          : it.hint
+            ? `<span class="cd-hint">${esc(it.hint)}</span>`
+            : "";
+        return `<button class="cd-item${it.danger ? " danger" : ""}${it.checked ? " active" : ""}" type="button" role="menuitem" data-cd-index="${i}">${it.icon || ""}<span class="cd-lbl">${esc(it.label)}</span>${trail}</button>`;
+      })
       .join("");
     m.hidden = false;
     m._items = list;
@@ -623,8 +763,8 @@
     const mw = m.offsetWidth;
     const mh = m.offsetHeight;
     const left = Math.max(8, Math.min(window.innerWidth - mw - 8, r.left));
-    let top = r.bottom + 4;
-    if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 4);
+    let top = r.bottom + 6;
+    if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 6);
     m.style.left = left + "px";
     m.style.top = top + "px";
   }
@@ -701,49 +841,119 @@
     });
   }
 
-  async function deleteChat(chatId) {
+  function openConfirmDialog({ title, desc = "", confirmLabel = "Confirm", danger = true, onConfirm }) {
+    S.confirmAction = typeof onConfirm === "function" ? onConfirm : null;
+    S.dialog = { type: "confirm" };
+    S.dialogNotice = null;
+    openDialog({
+      title: title || "Confirm",
+      desc,
+      body: "",
+      footer: `<button class="btn ghost" type="button" data-dialog-close>Cancel</button><button class="btn ${danger ? "danger" : "primary"}" type="button" data-act="confirm-ok">${esc(confirmLabel)}</button>`,
+    });
+  }
+
+  function deleteChat(chatId) {
     const c = S.chats.find((x) => x.id === chatId);
     if (!c) return;
-    const ok = window.confirm(`Delete chat "${c.title || "New chat"}"? Its messages are removed from the database.`);
-    if (!ok) return;
+    openConfirmDialog({
+      title: "Delete chat",
+      desc: `Delete chat "${c.title || "New chat"}"? Its messages are removed from the database.`,
+      confirmLabel: "Delete chat",
+      onConfirm: async () => {
+        try {
+          await api(`/api/chats/${encodeURIComponent(chatId)}`, { method: "DELETE" });
+          S.chats = S.chats.filter((x) => x.id !== chatId);
+          if (S.chatId === chatId) {
+            S.chatId = null;
+            S.messages = [];
+            resetChatView();
+            renderChatThread();
+            renderPanel();
+          }
+          savePrefs();
+          renderSidebar();
+          loadMedia();
+          toast("Chat deleted.", "ok");
+        } catch (e) {
+          toast(e.message, "err");
+        }
+      },
+    });
+  }
+
+  function deleteProject(projectId) {
+    const p = S.projects.find((x) => x.id === projectId);
+    if (!p) return;
+    openConfirmDialog({
+      title: "Delete project",
+      desc: `Delete project "${p.name}"? Its chats are kept and move to the chat list.`,
+      confirmLabel: "Delete project",
+      onConfirm: async () => {
+        try {
+          await api(`/api/projects/${encodeURIComponent(projectId)}`, { method: "DELETE" });
+          S.projects = S.projects.filter((x) => x.id !== projectId);
+          S.chats = S.chats.map((c) => (c.projectId === projectId ? { ...c, projectId: null } : c));
+          S.openProjects.delete(projectId);
+          renderSidebar();
+          toast("Project deleted.", "ok");
+        } catch (e) {
+          toast(e.message, "err");
+        }
+      },
+    });
+  }
+
+  async function storeStorageItem(payload, btn = null) {
     try {
-      await api(`/api/chats/${encodeURIComponent(chatId)}`, { method: "DELETE" });
-      S.chats = S.chats.filter((x) => x.id !== chatId);
-      if (S.chatId === chatId) {
-        S.chatId = null;
-        S.messages = [];
-        resetChatView();
-        renderChatThread();
-        renderPanel();
+      const data = await api("/api/storage", {
+        method: "POST",
+        body: {
+          ...payload,
+          chatId: payload.chatId || S.chatId || "",
+        },
+      });
+      S.mediaGiven = data.given || S.mediaGiven;
+      S.mediaLoaded = true;
+      renderMedia();
+      if (btn) {
+        btn.classList.add("stored");
+        btn.title = "Saved to Storage";
       }
-      savePrefs();
-      renderSidebar();
-      toast("Chat deleted.", "ok");
+      toast("Saved to Storage.", "ok");
+      return data.item;
     } catch (e) {
-      toast(e.message, "err");
+      toast(e.message || "Could not save to Storage.", "err");
+      return null;
     }
   }
 
-  async function deleteProject(projectId) {
-    const p = S.projects.find((x) => x.id === projectId);
-    if (!p) return;
-    const ok = window.confirm(`Delete project "${p.name}"? Its chats are kept and move to the chat list.`);
-    if (!ok) return;
-    try {
-      await api(`/api/projects/${encodeURIComponent(projectId)}`, { method: "DELETE" });
-      S.projects = S.projects.filter((x) => x.id !== projectId);
-      S.chats = S.chats.map((c) => (c.projectId === projectId ? { ...c, projectId: null } : c));
-      S.openProjects.delete(projectId);
-      renderSidebar();
-      toast("Project deleted.", "ok");
-    } catch (e) {
-      toast(e.message, "err");
-    }
+  function openStoragePreview(item) {
+    if (!item) return;
+    const lang = String(item.lang || (item.kind === "svg" ? "svg" : item.kind === "html" ? "html" : "txt")).toLowerCase();
+    const fenceLang = item.kind === "html" ? "html" : item.kind === "svg" ? "svg" : lang || "txt";
+    const text = String(item.content || "");
+    const fence = "```" + fenceLang + "\n" + text + "\n```";
+    const vMsg = {
+      id: "__storage__",
+      role: "assistant",
+      content: fence,
+      attachments: item.url && !text ? [{ url: item.url, name: item.title || "Stored item" }] : [],
+    };
+    S.virtualPreviewMsg = vMsg;
+    S.leftSection = "chat";
+    S.canvas = { ...S.canvas, msgId: "__storage__", idx: 0, mode: text ? "preview" : "preview" };
+    S.panelOpen = true;
+    S.panelTab = "preview";
+    renderLeftNav();
+    renderSidebar();
+    applyCanvasLayout();
+    renderPanel();
   }
 
   async function loadMedia() {
     try {
-      const data = await api("/api/media");
+      const data = await api("/api/storage");
       S.mediaGiven = data.given || [];
       S.mediaLoaded = true;
     } catch {}
@@ -751,10 +961,39 @@
   }
 
   function renderMedia() {
+    const codeEl = $("#storageCode");
     const createdEl = $("#mediaCreated");
     const givenEl = $("#mediaGiven");
     if (!createdEl || !givenEl) return;
     const imgs = S.state?.images || [];
+    const all = S.mediaGiven || [];
+    const codeItems = all.filter((m) => ["code", "html", "svg", "doc"].includes(m.kind) || (m.source === "stored" && m.kind !== "image" && m.kind !== "input"));
+    const inputItems = all.filter((m) => !codeItems.includes(m));
+
+    if (codeEl) {
+      codeEl.innerHTML = codeItems.length
+        ? codeItems
+            .map((m) => {
+              const label = (m.lang || m.kind || "code").toUpperCase();
+              const snippet = String(m.content || m.prompt || m.url || "").slice(0, 320);
+              const bytes = Number(m.bytes) || String(m.content || "").length;
+              return `<div class="img-card storage-code-card">
+                <pre class="storage-snippet">${esc(snippet || m.title || "Stored preview")}</pre>
+                <div class="ic-body">
+                  <div class="ic-prompt" title="${esc(m.title || "")}"><span class="storage-tag code">${esc(label)}</span>${esc(m.title || "Code preview")}</div>
+                  <div class="ic-meta">${bytes ? fmtBytes(bytes) : "Saved"} · ${m.createdAt ? esc(fmtTime(m.createdAt)) : ""}</div>
+                </div>
+                <div class="ic-actions">
+                  ${m.content != null && m.content !== "" ? `<button class="mini-btn" type="button" data-storage-preview="${esc(m.id)}">Preview</button>` : ""}
+                  ${m.content ? `<button class="mini-btn" type="button" data-storage-copy="${esc(m.id)}">Copy</button>` : m.url ? `<a class="mini-btn" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">Open</a>` : ""}
+                  <button class="mini-btn" type="button" data-media-del="code:${esc(m.id)}">Delete</button>
+                </div>
+              </div>`;
+            })
+            .join("")
+        : `<div class="empty-note">Click the Store icon on any code block, preview card, or preview panel to save HTML, SVG, code, or documents here.</div>`;
+    }
+
     createdEl.innerHTML = imgs.length
       ? imgs
           .map(
@@ -773,31 +1012,552 @@
           )
           .join("")
       : `<div class="empty-note">No generated images yet. Ask in chat: “Generate an image of a mountain lake at night.”</div>`;
-    const given = S.mediaGiven || [];
-    givenEl.innerHTML = given.length
-      ? given
-          .map(
-            (m) => `<div class="img-card">
-              <a class="img-card-media" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer"><img src="${esc(m.url)}" alt="${esc(m.title || "Image")}" loading="lazy" referrerpolicy="no-referrer"></a>
+
+    givenEl.innerHTML = inputItems.length
+      ? inputItems
+          .map((m) => {
+            if (m.kind === "input") {
+              const text = m.content || m.prompt || m.title || "";
+              return `<div class="img-card storage-input-card">
+                <div class="storage-input-preview">${esc(text)}</div>
+                <div class="ic-body">
+                  <div class="ic-prompt" title="${esc(m.title || "")}"><span class="storage-tag input">Prompt</span>${esc(m.title || "User input")}</div>
+                  <div class="ic-meta">${m.createdAt ? esc(fmtTime(m.createdAt)) : "User prompt"}</div>
+                </div>
+                <div class="ic-actions">
+                  <button class="mini-btn" type="button" data-storage-reuse="${esc(m.id)}">Reuse</button>
+                  <button class="mini-btn" type="button" data-storage-copy="${esc(m.id)}">Copy</button>
+                  ${m.chatId ? `<button class="mini-btn" type="button" data-storage-chat="${esc(m.chatId)}">Chat</button>` : ""}
+                  <button class="mini-btn" type="button" data-media-del="given:${esc(m.id)}">Delete</button>
+                </div>
+              </div>`;
+            }
+            const isFile = m.kind === "file";
+            const mediaBody = isFile
+              ? `<a class="img-card-media file-card-media" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${ICONS.fileText}<span>${esc((m.title || "file").split(".").pop()?.toUpperCase() || "FILE")}</span></a>`
+              : `<a class="img-card-media" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer"><img src="${esc(m.url)}" alt="${esc(m.title || "Image")}" loading="lazy" referrerpolicy="no-referrer"></a>`;
+            return `<div class="img-card">
+              ${mediaBody}
               <div class="ic-body">
-                <div class="ic-prompt" title="${esc(m.title || "")}">${esc(m.title || "Image")}</div>
-                <div class="ic-meta">${m.source === "given" ? "From your message" : "From an answer"}</div>
+                <div class="ic-prompt" title="${esc(m.title || "")}">${esc(m.title || (isFile ? "File" : "Image"))}</div>
+                <div class="ic-meta">${m.prompt ? esc(m.prompt.slice(0, 60)) : m.source === "given" ? "User upload" : "From an answer"}</div>
               </div>
               <div class="ic-actions">
+                <a class="mini-btn" href="${esc(m.url)}" download>Save</a>
                 <a class="mini-btn" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">Open</a>
                 <button class="mini-btn" type="button" data-media-del="given:${esc(m.id)}">Delete</button>
               </div>
-            </div>`,
-          )
+            </div>`;
+          })
           .join("")
-      : `<div class="empty-note">Image links from your chats appear here.</div>`;
+      : `<div class="empty-note">User prompts and uploaded images or files from your chats appear here.</div>`;
+
+    const sc = $("#storageCodeCount");
+    if (sc) sc.textContent = String(codeItems.length);
     const cc = $("#mediaCreatedCount");
     if (cc) cc.textContent = String(imgs.length);
     const gc = $("#mediaGivenCount");
-    if (gc) gc.textContent = String(given.length);
+    if (gc) gc.textContent = String(inputItems.length);
     const mc = $("#mediaCount");
-    if (mc) mc.textContent = String(imgs.length + given.length);
+    if (mc) mc.textContent = String(imgs.length + all.length);
   }
+
+  /* ============================ Connectors: Google Workspace & 3P ============================ */
+
+  let fbAuthInstance = null;
+  let fbGoogleProvider = null;
+  let inMemoryGoogleToken = null; // Strict security rule: strictly in-memory caching, never in localStorage/sessionStorage
+
+  async function initFirebaseClient() {
+    if (fbAuthInstance) return fbAuthInstance;
+    try {
+      const cfgRes = await fetch("/api/connectors/config");
+      const cfgData = await cfgRes.json();
+      if (!cfgData.firebase) return null;
+
+      const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js");
+      const { getAuth, GoogleAuthProvider, onAuthStateChanged } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js");
+
+      const app = initializeApp(cfgData.firebase);
+      fbAuthInstance = getAuth(app);
+      fbGoogleProvider = new GoogleAuthProvider();
+      (cfgData.scopes || []).forEach((scope) => fbGoogleProvider.addScope(scope));
+
+      onAuthStateChanged(fbAuthInstance, (user) => {
+        S.connectors.googleUser = user;
+        if (!user) {
+          inMemoryGoogleToken = null;
+          S.connectors.googleToken = null;
+          S.connectors.driveFiles = [];
+          S.connectors.gmailMessages = [];
+        }
+        if (S.leftSection === "connectors") renderConnectors();
+      });
+
+      return fbAuthInstance;
+    } catch (err) {
+      console.warn("Firebase Auth setup deferred:", err);
+      return null;
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    try {
+      S.connectors.googleLoading = true;
+      renderConnectors();
+      await initFirebaseClient();
+      if (!fbAuthInstance) {
+        toast("Firebase configuration not found", "err");
+        return;
+      }
+      const { signInWithPopup, GoogleAuthProvider } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js");
+      const result = await signInWithPopup(fbAuthInstance, fbGoogleProvider);
+      const cred = GoogleAuthProvider.credentialFromResult(result);
+      inMemoryGoogleToken = cred?.accessToken || null;
+      S.connectors.googleToken = inMemoryGoogleToken;
+      S.connectors.googleUser = result.user;
+      toast("Connected to Google Workspace", "ok");
+      loadDriveFiles();
+      loadGmailMessages();
+    } catch (err) {
+      console.error("Google sign in error:", err);
+      toast(err.message || "Sign in failed", "err");
+    } finally {
+      S.connectors.googleLoading = false;
+      renderConnectors();
+    }
+  }
+
+  async function handleGoogleSignOut() {
+    try {
+      if (fbAuthInstance) {
+        const { signOut } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js");
+        await signOut(fbAuthInstance);
+      }
+    } catch {}
+    inMemoryGoogleToken = null;
+    S.connectors.googleToken = null;
+    S.connectors.googleUser = null;
+    S.connectors.driveFiles = [];
+    S.connectors.gmailMessages = [];
+    toast("Disconnected Google Workspace", "ok");
+    renderConnectors();
+  }
+
+  async function loadDriveFiles(q = S.connectors.driveQuery) {
+    if (!S.connectors.googleToken) return;
+    S.connectors.driveLoading = true;
+    renderConnectors();
+    try {
+      const queryParam = q ? `name contains '${q.replace(/'/g, "\\'")}' and trashed = false` : "trashed = false";
+      const res = await fetch(`/api/connectors/drive?q=${encodeURIComponent(queryParam)}`, {
+        headers: { Authorization: `Bearer ${S.connectors.googleToken}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || "Failed to list Google Drive files");
+      S.connectors.driveFiles = data.data?.files || [];
+    } catch (err) {
+      toast(err.message, "err");
+    } finally {
+      S.connectors.driveLoading = false;
+      renderConnectors();
+    }
+  }
+
+  function promptUploadDriveFile() {
+    if (!S.connectors.googleToken) {
+      toast("Please sign in to Google Drive first", "err");
+      return;
+    }
+    openDialog({
+      title: "Upload File to Google Drive",
+      desc: "Security Parameter: Confirm upload to your personal Google Drive storage.",
+      body: `
+        <div class="field" style="margin-bottom:10px">
+          <label>File Name</label>
+          <input id="upDriveName" class="input" placeholder="notes.txt" value="fusionrelay-export.txt">
+        </div>
+        <div class="field" style="margin-bottom:10px">
+          <label>MIME Type</label>
+          <select id="upDriveMime" class="select">
+            <option value="text/plain">text/plain (.txt)</option>
+            <option value="application/json">application/json (.json)</option>
+            <option value="text/markdown">text/markdown (.md)</option>
+            <option value="text/html">text/html (.html)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>File Content</label>
+          <textarea id="upDriveContent" class="textarea mono" rows="6" placeholder="Enter content to store in Google Drive..."># FusionRelay Workspace Export
+Generated with verified security parameters.</textarea>
+        </div>
+        <div class="conn-security-notice" style="margin-top:10px">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Permission required: this action creates a new file in your personal Google Drive account.</span>
+        </div>`,
+      footer: `<button class="btn ghost" type="button" data-dialog-close>Cancel</button><button class="btn primary" type="button" id="confirmUploadDriveBtn">Confirm & Upload</button>`,
+    });
+
+    setTimeout(() => {
+      $("#confirmUploadDriveBtn")?.addEventListener("click", async () => {
+        const name = $("#upDriveName")?.value.trim();
+        const mimeType = $("#upDriveMime")?.value;
+        const content = $("#upDriveContent")?.value;
+        if (!name) { toast("File name is required", "err"); return; }
+        closeDialog();
+        toast("Uploading file to Google Drive...", "ok");
+        try {
+          const res = await fetch("/api/connectors/drive/upload", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${S.connectors.googleToken}`,
+            },
+            body: JSON.stringify({ name, mimeType, content }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error?.message || "Upload failed");
+          toast(`Uploaded "${name}" successfully!`, "ok");
+          loadDriveFiles();
+        } catch (err) {
+          toast(err.message, "err");
+        }
+      });
+    }, 40);
+  }
+
+  async function loadGmailMessages(q = S.connectors.gmailQuery) {
+    if (!S.connectors.googleToken) return;
+    S.connectors.gmailLoading = true;
+    renderConnectors();
+    try {
+      const res = await fetch(`/api/connectors/gmail?q=${encodeURIComponent(q)}`, {
+        headers: { Authorization: `Bearer ${S.connectors.googleToken}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || "Failed to load Gmail messages");
+      S.connectors.gmailMessages = data.data?.messages || [];
+    } catch (err) {
+      toast(err.message, "err");
+    } finally {
+      S.connectors.gmailLoading = false;
+      renderConnectors();
+    }
+  }
+
+  function promptComposeGmailDraft() {
+    if (!S.connectors.googleToken) {
+      toast("Please sign in to Gmail first", "err");
+      return;
+    }
+    openDialog({
+      title: "Compose Gmail Draft",
+      desc: "Security Parameter: Confirm saving draft into your Gmail account.",
+      body: `
+        <div class="field" style="margin-bottom:10px">
+          <label>Recipient (To)</label>
+          <input id="gmDraftTo" class="input" placeholder="recipient@example.com">
+        </div>
+        <div class="field" style="margin-bottom:10px">
+          <label>Subject</label>
+          <input id="gmDraftSubject" class="input" placeholder="Project Update" value="Hello from FusionRelay Workspace">
+        </div>
+        <div class="field">
+          <label>Body</label>
+          <textarea id="gmDraftBody" class="textarea" rows="6" placeholder="Write email body...">This email draft was created through FusionRelay Google Workspace Connectors.</textarea>
+        </div>
+        <div class="conn-security-notice" style="margin-top:10px">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Permission required: this action stores a private draft in your Gmail account.</span>
+        </div>`,
+      footer: `<button class="btn ghost" type="button" data-dialog-close>Cancel</button><button class="btn primary" type="button" id="confirmCreateDraftBtn">Confirm & Save Draft</button>`,
+    });
+
+    setTimeout(() => {
+      $("#confirmCreateDraftBtn")?.addEventListener("click", async () => {
+        const to = $("#gmDraftTo")?.value.trim();
+        const subject = $("#gmDraftSubject")?.value.trim();
+        const body = $("#gmDraftBody")?.value;
+        closeDialog();
+        toast("Saving draft in Gmail...", "ok");
+        try {
+          const res = await fetch("/api/connectors/gmail/draft", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${S.connectors.googleToken}`,
+            },
+            body: JSON.stringify({ to, subject, body }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error?.message || "Failed to create draft");
+          toast("Gmail draft saved successfully!", "ok");
+        } catch (err) {
+          toast(err.message, "err");
+        }
+      });
+    }, 40);
+  }
+
+  async function loadGitHubRepos(q = S.connectors.githubQuery) {
+    S.connectors.githubLoading = true;
+    renderConnectors();
+    try {
+      const res = await fetch(`/api/connectors/github?q=${encodeURIComponent(q)}&token=${encodeURIComponent(S.connectors.githubToken)}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || "GitHub search failed");
+      S.connectors.githubRepos = data.data?.items || [];
+    } catch (err) {
+      toast(err.message, "err");
+    } finally {
+      S.connectors.githubLoading = false;
+      renderConnectors();
+    }
+  }
+
+  function renderConnectors() {
+    const root = $("#connectorsBody");
+    if (!root) return;
+
+    const gUser = S.connectors.googleUser;
+    const gConnected = !!(gUser && S.connectors.googleToken);
+    const driveTab = S.connectors.tab.drive;
+    const gmailTab = S.connectors.tab.gmail;
+    const ghTab = S.connectors.tab.github;
+
+    // 1. Google Drive Card
+    const driveHead = `
+      <div class="conn-head">
+        <div class="conn-icon drive">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M7.71 3.5L1.15 15l3.43 6 6.55-11.5M9.73 15L13.16 21h10.26l-3.43-6M22.29 15L15.73 3.5H8.87l6.56 11.5"/></svg>
+        </div>
+        <div class="conn-meta">
+          <div class="conn-title-row">
+            <span class="conn-title">Google Drive</span>
+            <span class="conn-status ${gConnected ? "connected" : "disconnected"}">
+              <i class="dot" style="background:${gConnected ? "#4ade80" : "#a1a1aa"}"></i>
+              ${gConnected ? "Connected" : "Disconnected"}
+            </span>
+          </div>
+          <div class="conn-desc">Search, browse, and securely store files with permission in your personal Google Drive.</div>
+        </div>
+      </div>`;
+
+    let driveBody = "";
+    if (!gConnected) {
+      driveBody = `
+        <div class="conn-body">
+          <div class="conn-scopes">
+            <span class="conn-scope-chip">drive.readonly</span>
+            <span class="conn-scope-chip">drive.file</span>
+          </div>
+          <p class="muted small" style="margin:4px 0">Sign in with your Google account to browse and upload files directly from FusionRelay with in-memory security.</p>
+          <div>
+            <button class="gsi-material-button" type="button" data-act="google-signin">
+              <div class="gsi-material-button-icon">
+                <svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" style="display: block;">
+                  <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
+                  <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path>
+                  <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path>
+                  <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path>
+                  <path fill="none" d="M0 0h48v48H0z"></path>
+                </svg>
+              </div>
+              <span class="gsi-material-button-contents">${S.connectors.googleLoading ? "Signing in…" : "Sign in with Google"}</span>
+            </button>
+          </div>
+        </div>`;
+    } else {
+      const filesList = S.connectors.driveLoading
+        ? `<div class="muted small" style="padding:16px;text-align:center">Loading Drive files…</div>`
+        : S.connectors.driveFiles.length
+          ? S.connectors.driveFiles.map((f) => `
+              <div class="conn-item">
+                <div style="min-width:0;flex:1">
+                  <div class="conn-item-title" title="${esc(f.name)}">${esc(f.name)}</div>
+                  <div class="conn-item-sub">${f.size ? fmtBytes(f.size) + " · " : ""}${esc(f.mimeType || "file")}</div>
+                </div>
+                ${f.webViewLink ? `<a class="mini-btn" href="${esc(f.webViewLink)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : ""}
+              </div>`).join("")
+          : `<div class="muted small" style="padding:16px;text-align:center">No files found matching criteria.</div>`;
+
+      driveBody = `
+        <div class="conn-body">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <span class="small" style="color:var(--foreground)">Signed in as <b>${esc(gUser.email || gUser.displayName || "Google User")}</b></span>
+            <button class="mini-btn" type="button" data-act="google-signout">Disconnect</button>
+          </div>
+          <div class="conn-ops-tabs">
+            <button class="conn-op-tab ${driveTab === "browse" ? "active" : ""}" type="button" data-conn-tab="drive:browse">Browse & Search</button>
+            <button class="conn-op-tab ${driveTab === "upload" ? "active" : ""}" type="button" data-conn-tab="drive:upload">Upload File</button>
+          </div>
+          ${driveTab === "browse" ? `
+            <div class="conn-op-panel">
+              <div class="row" style="gap:6px">
+                <input id="driveSearchInput" class="input sm" style="flex:1" placeholder="Search files in Drive…" value="${esc(S.connectors.driveQuery)}">
+                <button class="btn outline sm" type="button" data-act="drive-search">Search</button>
+              </div>
+              <div class="conn-list">${filesList}</div>
+            </div>` : `
+            <div class="conn-op-panel">
+              <p class="muted small" style="margin:0">Create and store a verified file in your Drive account.</p>
+              <button class="btn primary sm" type="button" data-act="drive-upload-open">Upload New File to Drive…</button>
+            </div>`}
+        </div>`;
+    }
+
+    // 2. Gmail Card
+    const gmailHead = `
+      <div class="conn-head">
+        <div class="conn-icon gmail">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+        </div>
+        <div class="conn-meta">
+          <div class="conn-title-row">
+            <span class="conn-title">Gmail</span>
+            <span class="conn-status ${gConnected ? "connected" : "disconnected"}">
+              <i class="dot" style="background:${gConnected ? "#4ade80" : "#a1a1aa"}"></i>
+              ${gConnected ? "Connected" : "Disconnected"}
+            </span>
+          </div>
+          <div class="conn-desc">Search emails, read messages, and compose secure drafts with permission from your account.</div>
+        </div>
+      </div>`;
+
+    let gmailBody = "";
+    if (!gConnected) {
+      gmailBody = `
+        <div class="conn-body">
+          <div class="conn-scopes">
+            <span class="conn-scope-chip">gmail.readonly</span>
+            <span class="conn-scope-chip">gmail.compose</span>
+          </div>
+          <p class="muted small" style="margin:4px 0">Connect Gmail to search your messages and create verified drafts with in-memory token safety.</p>
+          <div>
+            <button class="gsi-material-button" type="button" data-act="google-signin">
+              <div class="gsi-material-button-icon">
+                <svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" style="display: block;">
+                  <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
+                  <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path>
+                  <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path>
+                  <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path>
+                  <path fill="none" d="M0 0h48v48H0z"></path>
+                </svg>
+              </div>
+              <span class="gsi-material-button-contents">${S.connectors.googleLoading ? "Signing in…" : "Sign in with Google"}</span>
+            </button>
+          </div>
+        </div>`;
+    } else {
+      const msgList = S.connectors.gmailLoading
+        ? `<div class="muted small" style="padding:16px;text-align:center">Loading emails…</div>`
+        : S.connectors.gmailMessages.length
+          ? S.connectors.gmailMessages.map((m) => `
+              <div class="conn-item">
+                <div style="min-width:0;flex:1">
+                  <div class="conn-item-title" title="${esc(m.subject)}">${esc(m.subject || "(no subject)")}</div>
+                  <div class="conn-item-sub">From: ${esc(m.from || "")} · ${esc(m.snippet?.slice(0, 70) || "")}</div>
+                </div>
+              </div>`).join("")
+          : `<div class="muted small" style="padding:16px;text-align:center">No emails found matching criteria.</div>`;
+
+      gmailBody = `
+        <div class="conn-body">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <span class="small" style="color:var(--foreground)">Signed in as <b>${esc(gUser.email || gUser.displayName || "Google User")}</b></span>
+            <button class="mini-btn" type="button" data-act="google-signout">Disconnect</button>
+          </div>
+          <div class="conn-ops-tabs">
+            <button class="conn-op-tab ${gmailTab === "search" ? "active" : ""}" type="button" data-conn-tab="gmail:search">Search Messages</button>
+            <button class="conn-op-tab ${gmailTab === "compose" ? "active" : ""}" type="button" data-conn-tab="gmail:compose">Compose Draft</button>
+          </div>
+          ${gmailTab === "search" ? `
+            <div class="conn-op-panel">
+              <div class="row" style="gap:6px">
+                <input id="gmailSearchInput" class="input sm" style="flex:1" placeholder="Search emails (e.g. is:unread)…" value="${esc(S.connectors.gmailQuery)}">
+                <button class="btn outline sm" type="button" data-act="gmail-search">Search</button>
+              </div>
+              <div class="conn-list">${msgList}</div>
+            </div>` : `
+            <div class="conn-op-panel">
+              <p class="muted small" style="margin:0">Create and save a draft safely into your Gmail account.</p>
+              <button class="btn primary sm" type="button" data-act="gmail-compose-open">Compose New Draft…</button>
+            </div>`}
+        </div>`;
+    }
+
+    // 3. GitHub Card (Outside / 3P Connector)
+    const ghHead = `
+      <div class="conn-head">
+        <div class="conn-icon github">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+        </div>
+        <div class="conn-meta">
+          <div class="conn-title-row">
+            <span class="conn-title">GitHub (External 3P)</span>
+            <span class="conn-status connected">
+              <i class="dot" style="background:#4ade80"></i>
+              Active API
+            </span>
+          </div>
+          <div class="conn-desc">Explore public repositories, skills, and developer code using rate-governed GitHub APIs.</div>
+        </div>
+      </div>`;
+
+    const repoList = S.connectors.githubLoading
+      ? `<div class="muted small" style="padding:16px;text-align:center">Searching GitHub repositories…</div>`
+      : S.connectors.githubRepos.length
+        ? S.connectors.githubRepos.map((r) => `
+            <div class="conn-item">
+              <div style="min-width:0;flex:1">
+                <div class="conn-item-title" title="${esc(r.fullName)}">${esc(r.fullName)}</div>
+                <div class="conn-item-sub">⭐ ${r.stars.toLocaleString()} · ${esc(r.language || "Code")} · ${esc(r.description?.slice(0, 60) || "")}</div>
+              </div>
+              <a class="mini-btn" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">View ↗</a>
+            </div>`).join("")
+        : `<div class="muted small" style="padding:16px;text-align:center">No repositories found.</div>`;
+
+    const ghBody = `
+      <div class="conn-body">
+        <div class="conn-scopes">
+          <span class="conn-scope-chip">public_repo</span>
+          <span class="conn-scope-chip">read:user</span>
+        </div>
+        <div class="conn-ops-tabs">
+          <button class="conn-op-tab ${ghTab === "search" ? "active" : ""}" type="button" data-conn-tab="github:search">Search Repositories</button>
+          <button class="conn-op-tab ${ghTab === "token" ? "active" : ""}" type="button" data-conn-tab="github:token">Token Settings</button>
+        </div>
+        ${ghTab === "search" ? `
+          <div class="conn-op-panel">
+            <div class="row" style="gap:6px">
+              <input id="githubSearchInput" class="input sm" style="flex:1" placeholder="Search GitHub (e.g. topic:ascii-art)…" value="${esc(S.connectors.githubQuery)}">
+              <button class="btn outline sm" type="button" data-act="github-search">Search</button>
+            </div>
+            <div class="conn-list">${repoList}</div>
+          </div>` : `
+          <div class="conn-op-panel">
+            <label class="field">
+              <span>Personal Access Token (optional, for higher rate limits)</span>
+              <input id="ghTokenInput" class="input sm mono" type="password" placeholder="ghp_..." value="${esc(S.connectors.githubToken)}">
+            </label>
+            <button class="btn outline sm" type="button" data-act="github-token-save">Save Token</button>
+          </div>`}
+      </div>`;
+
+    root.innerHTML = `
+      <div class="connectors-container">
+        <div class="connectors-intro">
+          <h2>Connected Services &amp; Extensions</h2>
+          <p>Integrate 1P Google Workspace apps and external 3P services. Google OAuth tokens remain strictly in-memory.</p>
+        </div>
+        <div class="connector-cards">
+          <div class="conn-card ${gConnected ? "active" : ""}">${driveHead}${driveBody}</div>
+          <div class="conn-card ${gConnected ? "active" : ""}">${gmailHead}${gmailBody}</div>
+          <div class="conn-card active">${ghHead}${ghBody}</div>
+        </div>
+      </div>`;
+  }
+
 
   /* ============================ Artifacts: in-chat preview + side panel ============================ */
 
@@ -1003,7 +1763,8 @@
     "<script>(function(){function mem(){var m={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null;},setItem:function(k,v){m[k]=String(v);},removeItem:function(k){delete m[k];},clear:function(){m={};},key:function(i){var ks=Object.keys(m);return i<ks.length?ks[i]:null;},get length(){return Object.keys(m).length;}};}['localStorage','sessionStorage'].forEach(function(n){try{window[n].getItem('__probe');}catch(e){try{Object.defineProperty(window,n,{value:mem(),configurable:true});}catch(_){}}});})();<\/script>";
 
   function buildPreviewDoc(art) {
-    const head = '<base target="_blank"><meta name="referrer" content="no-referrer">' + PREVIEW_SHIM;
+    const fitCss = "<style>:where(html,body){box-sizing:border-box;}:where(canvas,svg){max-width:100vw;max-height:100vh;width:auto;height:auto;object-fit:contain;}</style>";
+    const head = '<base target="_blank"><meta name="referrer" content="no-referrer">' + fitCss + PREVIEW_SHIM;
     if (art.kind === "svg") {
       return `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>html,body{margin:0;height:100%;background:#0b0f14;display:grid;place-items:center}svg{max-width:100%;max-height:100%;height:auto}</style></head><body>${art.code}</body></html>`;
     }
@@ -1032,10 +1793,22 @@
     return ART_META[art.kind]?.label || "File";
   }
 
-  // Small live preview shown inside the chat card (non-interactive; a click opens the side panel).
-  function miniPreviewHtml(art) {
+  // Preview shown inside the chat card; HTML & SVG open cleanly in the right Canvas Preview without running background iframes.
+  function miniPreviewHtml(art, idx, msgId) {
     if (art.kind === "html" || art.kind === "svg") {
-      return `<div class="artifact-mini-wrap"><iframe class="artifact-mini" title="Preview of ${esc(art.fileName)}" sandbox="${SANDBOX_DOC}" tabindex="-1" aria-hidden="true" srcdoc="${esc(buildPreviewDoc(art))}"></iframe><span class="artifact-mini-hint">Click to open in panel</span></div>`;
+      const msg = esc(msgId || "");
+      return `<div class="artifact-mini-wrap static" data-open-artifact="${idx}" data-msg="${msg}" role="button" tabindex="0" title="Click to open in Canvas Preview">
+        <div class="artifact-mini-static">
+          <div class="art-static-left">
+            <span class="art-static-ico">${esc(iconFor(art))}</span>
+            <div class="art-static-text">
+              <b>${esc(art.title || art.fileName)}</b>
+              <span>${esc(kindLabel(art))} · Click to open in Canvas Preview</span>
+            </div>
+          </div>
+          <button class="mini-btn artifact-open" type="button" data-open-artifact="${idx}" data-msg="${msg}">Open in panel</button>
+        </div>
+      </div>`;
     }
     if (art.kind === "image") {
       return `<div class="artifact-mini-wrap image"><img class="artifact-mini-img" src="${esc(art.url)}" alt="${esc(art.title)}" loading="lazy" referrerpolicy="no-referrer"><span class="artifact-mini-hint">Click to open in panel</span></div>`;
@@ -1059,9 +1832,10 @@
   function artifactCardHtml(art, idx, msgId) {
     const msg = esc(msgId || "");
     const hasCode = art.code != null;
+    const isLive = art.kind === "html" || art.kind === "svg";
     const sub = [art.title, kindLabel(art), art.bytes != null ? fmtBytes(art.bytes) : ""].filter(Boolean).join(" · ");
-    return `<div class="artifact-card" data-open-artifact="${idx}" data-msg="${msg}" role="button" tabindex="0" title="Click to open in the side panel">
-      <div class="artifact-card-main">
+    return `<div class="artifact-card${isLive ? " is-live" : ""}" data-msg="${msg}">
+      <div class="artifact-card-main" data-open-artifact="${idx}" data-msg="${msg}" role="button" tabindex="0" title="Click to open in the side panel">
         <span class="artifact-ico">${esc(iconFor(art))}</span>
         <div class="artifact-card-text">
           <b>${esc(art.fileName)}</b>
@@ -1071,10 +1845,11 @@
           <button class="mini-btn artifact-open" type="button" data-open-artifact="${idx}" data-msg="${msg}">Open in panel</button>
           ${hasCode ? `<button class="mini-btn" type="button" data-copy-art="${idx}" data-msg="${msg}">Copy code</button>` : ""}
           ${hasCode ? `<button class="mini-btn" type="button" data-toggle-artifact-code>Show code</button>` : ""}
+          <button class="icon-act store-btn" type="button" data-store-art="${idx}" data-msg="${msg}" title="Store in Storage" aria-label="Store in Storage">${ICONS.bookmark}</button>
         </div>
       </div>
-      ${miniPreviewHtml(art)}
-      ${hasCode ? `<pre class="artifact-code" hidden><div class="code-head"><span>${esc(art.lang || "html")}</span></div><code>${esc(art.code)}</code></pre>` : ""}
+      ${miniPreviewHtml(art, idx, msgId)}
+      ${hasCode ? `<pre class="artifact-code" hidden><div class="code-head"><span>${esc(art.lang || "html")}</span><div class="code-actions"><button class="code-store" type="button" data-store-art="${idx}" data-msg="${msg}" title="Store in Storage" aria-label="Store in Storage">${ICONS.bookmark}<span>Store</span></button><button class="code-copy" type="button">Copy</button></div></div><code>${highlightCode(art.code, art.lang || "html")}</code></pre>` : ""}
     </div>`;
   }
 
@@ -1127,10 +1902,75 @@
     return s;
   }
 
+  /** Fast zero-dependency syntax highlighter for Markdown code blocks (HTML-safe). */
+  function highlightCode(raw, lang = "") {
+    const l = String(lang || "").toLowerCase();
+    const src = String(raw || "");
+    if (!src) return "";
+    if (l === "text" || l === "txt" || l === "plain") return esc(src);
+    const isHtml = /^(html|htm|xml|svg|vue|svelte)$/.test(l);
+    const isCss = /^(css|scss|less)$/.test(l);
+    const isPy = /^(py|python)$/.test(l);
+    const isSh = /^(sh|bash|zsh|shell)$/.test(l);
+    const isJson = /^json$/.test(l);
+    const KW = isPy
+      ? /\b(?:def|class|return|import|from|as|if|elif|else|for|while|break|continue|pass|try|except|finally|raise|with|lambda|yield|async|await|and|or|not|in|is|None|True|False|global|nonlocal)\b/
+      : isSh
+        ? /\b(?:if|then|else|elif|fi|for|in|do|done|while|case|esac|function|return|export|local|echo|cd|npm|node|git|curl|mkdir|rm|cp|mv|cat|ls|grep|chmod|sudo)\b/
+        : /\b(?:const|let|var|function|return|if|else|for|while|do|switch|case|break|continue|default|try|catch|finally|throw|new|class|extends|super|this|import|export|from|as|async|await|typeof|instanceof|in|of|void|delete|true|false|null|undefined|interface|type|enum|implements|readonly|public|private|protected|static|yield|SELECT|FROM|WHERE|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|DROP|JOIN|LEFT|RIGHT|ON|AND|OR|NOT|ORDER|BY|GROUP|LIMIT|AS)\b/;
+    const pattern = isHtml
+      ? /(<!--[\s\S]*?-->|<\/?[a-zA-Z][\w:-]*|\/?>|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b[a-zA-Z_:][\w:.-]*(?==))/g
+      : isCss
+        ? /(\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|@[a-z-]+|#[0-9a-fA-F]{3,8}\b|\b\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|s|ms|deg|fr)?\b|[a-z-]+(?=\s*:))/g
+        : isJson
+          ? /("(?:\\.|[^"\\])*"(?=\s*:)|"(?:\\.|[^"\\])*"|-?\b\d+(?:\.\d+)?\b|\b(?:true|false|null)\b)/g
+          : isPy || isSh
+            ? /(#[^\n]*|"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_]\w*(?=\s*\()|\b[A-Za-z_]\w*\b)/g
+            : /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b\d+(?:\.\d+)?\b|\b[A-Za-z_]\w*(?=\s*\()|\b[A-Za-z_]\w*\b)/g;
+
+    let out = "";
+    let last = 0;
+    for (const m of src.matchAll(pattern)) {
+      const idx = m.index ?? 0;
+      if (idx > last) out += esc(src.slice(last, idx));
+      const tok = m[0];
+      let cls = "";
+      if (isHtml) {
+        if (tok.startsWith("<!--")) cls = "tok-cmt";
+        else if (tok.startsWith("<") || tok === ">" || tok === "/>") cls = "tok-tag";
+        else if (tok.startsWith('"') || tok.startsWith("'")) cls = "tok-str";
+        else cls = "tok-attr";
+      } else if (isCss) {
+        if (tok.startsWith("/*")) cls = "tok-cmt";
+        else if (tok.startsWith('"') || tok.startsWith("'")) cls = "tok-str";
+        else if (tok.startsWith("@")) cls = "tok-kw";
+        else if (tok.startsWith("#") || /^\d/.test(tok)) cls = "tok-num";
+        else cls = "tok-attr";
+      } else if (isJson) {
+        if (tok.startsWith('"')) {
+          const after = src.slice(idx + tok.length);
+          cls = /^\s*:/.test(after) ? "tok-attr" : "tok-str";
+        } else if (/^-?\d/.test(tok)) cls = "tok-num";
+        else cls = "tok-kw";
+      } else {
+        if (tok.startsWith("//") || tok.startsWith("/*") || ((isPy || isSh) && tok.startsWith("#"))) cls = "tok-cmt";
+        else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith("`")) cls = "tok-str";
+        else if (/^\d/.test(tok)) cls = "tok-num";
+        else if (KW.test(tok) && !/^\s*\(/.test(src.slice(idx + tok.length))) cls = "tok-kw";
+        else if (/^\s*\(/.test(src.slice(idx + tok.length))) cls = "tok-fn";
+      }
+      out += cls ? `<span class="${cls}">${esc(tok)}</span>` : esc(tok);
+      last = idx + tok.length;
+    }
+    if (last < src.length) out += esc(src.slice(last));
+    return out;
+  }
+
   function mdToHtml(src, opts = {}) {
     if (!src) return "";
     const codeBlocks = [];
-    let text = String(src).replace(/\r\n?/g, "\n");
+    // Strip raw OpenAI/Perplexity-style citation markers like 【2†L1-L4】
+    let text = String(src).replace(/\r\n?/g, "\n").replace(/【[^】]*】/g, "");
 
     // 1. Fenced code blocks (``` or ~~~). An open fence that never closes (while streaming) runs to the end.
     {
@@ -1232,7 +2072,7 @@
     };
 
     const codeHtml = (cb) =>
-      `<pre><div class="code-head"><span>${esc(cb.lang)}</span><button class="code-copy" type="button">Copy</button></div><code>${esc(cb.code)}</code></pre>`;
+      `<pre class="md-code-block"><div class="code-head"><span>${esc(cb.lang || "code")}</span><div class="code-actions"><button class="code-store" type="button" title="Store in Storage" aria-label="Store in Storage">${ICONS.bookmark}<span>Store</span></button><button class="code-copy" type="button">Copy</button></div></div><code>${highlightCode(cb.code, cb.lang)}</code></pre>`;
 
     const listRe = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
     const indentOf = (s) => s.replace(/\t/g, "    ").length;
@@ -1494,9 +2334,12 @@
     const st = S.state;
     if (!st) return;
     const pill = $("#gatewayPill");
-    pill.innerHTML = `<i class="dot"></i>Gateway online`;
-    pill.classList.remove("off");
-    $("#keyPillText").textContent = st.gatewayKeyMasked || "fr_…";
+    if (pill) {
+      pill.innerHTML = `<i class="dot"></i><span>Online</span>`;
+      pill.classList.remove("off");
+    }
+    const keyText = $("#keyPillText");
+    if (keyText) keyText.textContent = st.gatewayKeyMasked || "fr_…";
   }
 
   function providerCardHtml(p) {
@@ -1593,17 +2436,26 @@
   function logRowHtml(l, idx) {
     const ok = !(l.error || l.status === "ERR" || (Number(l.status) >= 400));
     const status = l.status === undefined || l.status === null ? "—" : l.status;
-    const tokens = l.promptTokens || l.completionTokens ? ` · ${l.promptTokens || 0}/${l.completionTokens || 0}` : "";
+    const pt = Number(l.promptTokens) || 0;
+    const ct = Number(l.completionTokens) || 0;
+    const tot = Number(l.totalTokens) || (pt + ct);
+    const score = Number.isFinite(Number(l.score)) && Number(l.score) > 0 ? Math.round(Number(l.score)) : null;
+    const scoreCls = score == null ? "" : score >= 80 ? "good" : score >= 60 ? "mid" : "low";
+    const tokHtml = tot > 0 ? `<span class="log-tok" title="Prompt ${pt} / Completion ${ct} / Total ${tot} tokens">↑${fmtTokens(pt)} ↓${fmtTokens(ct)} <b>${fmtTokens(tot)}</b></span>` : "";
+    const rateHtml = score != null ? `<span class="log-rate ${scoreCls}" title="Model rating / session score">★ ${score}</span>` : "";
     const hasTrace = Array.isArray(l.trace) && l.trace.length > 0;
     const open = S.openLogs.has(l.id);
     return `<div class="log-row ${ok ? "" : "error"}" ${hasTrace ? `data-log="${esc(l.id)}"` : ""}>
       <div class="log-line1">
         <span class="log-time">${fmtTime(l.ts)}</span>
         <span class="log-status ${ok ? "st-200" : "st-err"}">${esc(status)}</span>
-        <span class="log-ep">${esc(l.endpoint || "")}</span>
         <span class="log-type t-${esc(String(l.type || "LOG").toUpperCase())}">${esc(String(l.type || "LOG").toUpperCase())}</span>
         <span class="log-model" title="${esc(l.model || "")}${l.provider ? ` · ${esc(l.provider)}` : ""}">${esc(shortModelName(l.model || ""))}${l.provider ? ` <span class="muted">· ${esc(l.provider)}</span>` : ""}</span>
-        <span class="log-right">${esc(fmtMs(l.ms || 0))}${esc(tokens)}</span>
+        <span class="log-right">
+          <span class="log-ms">${esc(fmtMs(l.ms || 0))}</span>
+          ${tokHtml}
+          ${rateHtml}
+        </span>
       </div>
       ${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}
       ${hasTrace && open ? `<div class="log-trace">${traceLines(l.trace)}</div>` : ""}
@@ -1624,7 +2476,29 @@
   function logsBodyHtml() {
     const logs = S.state.logs || [];
     if (!logs.length) return `<div class="empty-note">No requests yet. Logs show every route, key, failover, and task decision.</div>`;
-    return logs.map(logRowHtml).join("");
+    let sumIn = 0;
+    let sumOut = 0;
+    let sumMs = 0;
+    let cntMs = 0;
+    let sumScore = 0;
+    let cntScore = 0;
+    for (const l of logs) {
+      sumIn += Number(l.promptTokens) || 0;
+      sumOut += Number(l.completionTokens) || 0;
+      if (Number(l.ms) > 0) { sumMs += Number(l.ms); cntMs++; }
+      if (Number.isFinite(Number(l.score)) && Number(l.score) > 0) { sumScore += Number(l.score); cntScore++; }
+    }
+    const totTok = sumIn + sumOut;
+    const avgMs = cntMs ? Math.round(sumMs / cntMs) : 0;
+    const avgScore = cntScore ? Math.round(sumScore / cntScore) : null;
+    const summary = `<div class="log-summary">
+      <span>${logs.length} req</span>
+      <span class="meta-sep">·</span>
+      <span title="Session tokens in / out / total">↑${fmtTokens(sumIn)} ↓${fmtTokens(sumOut)} <b>${fmtTokens(totTok)} tk</b></span>
+      ${avgMs ? `<span class="meta-sep">·</span><span>avg ${esc(fmtMs(avgMs))}</span>` : ""}
+      ${avgScore != null ? `<span class="meta-sep">·</span><span class="log-rate ${avgScore >= 80 ? "good" : avgScore >= 60 ? "mid" : "low"}">avg ★ ${avgScore}</span>` : ""}
+    </div>`;
+    return summary + logs.map(logRowHtml).join("");
   }
 
   function modelsBodyHtml() {
@@ -1654,17 +2528,20 @@
           .map((m) => {
             const visited = m.calls > 0 || m.ratings?.source === "decision";
             const isJudge = m.key === dKey;
+            const isGem = m.ratings?.isGem || m.isGem;
+            const isNeverUse = m.ratings?.neverUse || m.neverUse;
+            const isExplored = m.ratings?.exploredCount > 0;
             const sub = [
               m.providerName,
               m.reasoning ? "reasoning" : "",
               m.calls ? `${m.okRate ?? 0}% ok · ${m.calls} run${m.calls === 1 ? "" : "s"}${m.avgMs ? ` · ${fmtMs(m.avgMs)}` : ""}` : "not run yet",
-              !m.enabled ? "disabled" : !m.providerEnabled ? "provider off" : "",
+              isNeverUse ? "never use" : !m.enabled ? "disabled" : !m.providerEnabled ? "provider off" : "",
             ]
               .filter(Boolean)
               .join(" · ");
-            return `<div class="model-row ${m.enabled && m.providerEnabled ? "" : "off"}" data-model-key="${esc(m.key)}" title="Click for details and marks">
+            return `<div class="model-row ${m.enabled && m.providerEnabled && !isNeverUse ? "" : "off"}" data-model-key="${esc(m.key)}" title="Click for details and marks">
               <div class="model-main">
-                <div class="model-name"><span>${esc(m.remoteId)}</span>${visited ? `<span class="vis" title="Verified by task tests or real runs">VIS</span>` : ""}${isJudge ? `<span class="vis judge" title="Decision model: routes tasks, rates models, and judges fusion">JUDGE</span>` : ""}${isImage(m) ? `<span class="vis" title="Image model">IMG</span>` : ""}</div>
+                <div class="model-name"><span>${esc(m.remoteId)}</span>${visited ? `<span class="vis" title="Verified by task tests or real runs">VIS</span>` : ""}${isJudge ? `<span class="vis judge" title="Decision model: routes tasks, rates models, and judges fusion">JUDGE</span>` : ""}${isGem ? `<span class="vis gem" title="Hidden Gem discovered by decision exploration">GEM</span>` : ""}${isNeverUse ? `<span class="vis never-use" title="Marked Never-Use by decision evaluation">NEVER-USE</span>` : ""}${isExplored ? `<span class="vis explore" title="Explored by random model slot">EXPLORE</span>` : ""}${isImage(m) ? `<span class="vis" title="Image model">IMG</span>` : ""}</div>
                 <div class="model-sub" title="${esc(sub)}">${esc(sub)}</div>
               </div>
               ${ringsHtml(m)}
@@ -1701,23 +2578,63 @@
 
   /* ============================ Render: chat top bar, thread ============================ */
 
+  const SKILL_SECTION_LABELS = [
+    ["whenToUse", "When to use"],
+    ["workflow", "Workflow"],
+    ["rules", "Rules"],
+    ["verification", "Verification"],
+    ["examples", "Examples"],
+    ["commands", "Commands"],
+  ];
+
+  function renderChatModeUi() {
+    const mode = S.agent || "chat";
+    const perm = S.permission || "manual";
+    const permHost = $("#permHost");
+    if (permHost) permHost.hidden = mode !== "agent";
+    const badge = $("#modeBadge");
+    if (badge) {
+      if (mode === "agent") {
+        badge.hidden = false;
+        badge.className = "mode-badge agent";
+        badge.textContent = `Agent · ${perm}`;
+      } else if (mode === "think") {
+        badge.hidden = false;
+        badge.className = "mode-badge think";
+        badge.textContent = "Think";
+      } else {
+        badge.hidden = true;
+        badge.textContent = "";
+      }
+    }
+    const form = $("#chatForm");
+    if (form) {
+      form.classList.toggle("mode-agent", mode === "agent");
+      form.classList.toggle("mode-think", mode === "think");
+    }
+    const ta = $("#chatInput");
+    if (ta) {
+      ta.placeholder =
+        mode === "agent"
+          ? `Agent (${perm}) — inspect files, run commands, or build code…`
+          : mode === "think"
+            ? "Think — deep step-by-step reasoning before answering…"
+            : "Ask anything…";
+    }
+  }
+
   function renderChatTopbar() {
     const st = S.state;
     if (!st) return;
     const chats = st.models.filter((m) => m.chat && m.enabled && m.providerEnabled);
     const ms = $("#modelSelect");
-    // Chat dropdown: Auto (uses the API mode and task focus) or one model. Nothing else.
     ms.innerHTML =
       `<option value="auto">Auto</option>` +
       chats.map((m) => `<option value="${esc(m.key)}">${esc(m.remoteId)} · ${esc(m.providerName)}</option>`).join("");
     if (![...ms.options].some((o) => o.value === S.model)) S.model = "auto";
     ms.value = S.model;
     syncDropdown(ms);
-
-    const auto = st.settings.auto || { fusion: true, backups: 3, task: "all" };
-    const focus = TASK_FOCUS.find((f) => f.id === (auto.task || "all")) || TASK_FOCUS[0];
-    const modeName = fusionModeOn(st) ? "Fusion" : "Decision";
-    $("#hintLine").innerHTML = `<span>Auto · <b>${modeName}</b></span><span>·</span><span>task <b>${esc(focus.label)}</b></span><span>·</span><span>${Number(auto.backups ?? 3)} backup(s)</span><span>·</span><span>keys <b>${st.settings.continuousRotation !== false ? "round-robin" : "least-recently-used"}</b></span><span>·</span><span class="hint-web${S.webSearch ? " on" : ""}">web search <b>${S.webSearch ? "on" : "off"}</b></span>`;
+    renderChatModeUi();
     syncWebSearchUI();
   }
 
@@ -1728,7 +2645,7 @@
       if (!b) continue;
       b.classList.toggle("on", !!S.webSearch);
       b.setAttribute("aria-pressed", S.webSearch ? "true" : "false");
-      b.title = S.webSearch ? "Web search is on for your next message. Click to turn it off." : "Search the web with your next message";
+      b.title = S.webSearch ? "Web search on" : "Web search";
     }
   }
 
@@ -1746,23 +2663,28 @@
     const badge = $("#skillCount");
     if (badge) badge.textContent = String(skills.length);
     if (skills.length === 0) {
-      skillList.innerHTML = `<div class="skills-hint">No skills installed yet. Click Install, or type /skill install <github-url> in chat.</div>`;
+      skillList.innerHTML = `<div class="empty-note">No skills installed.</div>`;
       return;
     }
     skillList.innerHTML = skills.map((s) => {
+      const secs = s.sections || {};
+      const pills = SKILL_SECTION_LABELS
+        .filter(([k]) => Boolean(secs[k]))
+        .map(([k, lbl]) => `<span class="skill-sec-pill${k === "commands" ? " cmd" : ""}">${esc(lbl)}</span>`)
+        .join("");
       return `<div class="skill-card${s.enabled ? "" : " off"}" title="${esc(s.name)}">
         <div class="skill-top" data-skill-open="${esc(s.id)}" style="cursor:pointer">
-          <span class="skill-ico">${ICONS.mark}</span>
           <div class="skill-main">
             <b>${esc(s.displayName || s.name)}</b>
             <span>${esc(s.description || "")}</span>
           </div>
         </div>
+        ${pills ? `<div class="skill-sections-pills">${pills}</div>` : ""}
         <div class="skill-meta">
-          <span class="chip ${s.enabled ? "green" : ""}">${s.enabled ? "Enabled" : "Disabled"}</span>
+          <span class="meta-text ${s.enabled ? "ok" : ""}">${s.enabled ? "Enabled" : "Disabled"}</span>
           <div class="skill-actions">
-            <button class="mini-btn" type="button" data-skill-toggle="${esc(s.id)}" title="Add or remove this skill from the system prompt">${s.enabled ? "Disable" : "Enable"}</button>
-            <button class="mini-btn" type="button" data-skill-del="${esc(s.id)}" title="Remove this skill">Remove</button>
+            <button class="mini-btn" type="button" data-skill-toggle="${esc(s.id)}">${s.enabled ? "Disable" : "Enable"}</button>
+            <button class="mini-btn" type="button" data-skill-del="${esc(s.id)}">Remove</button>
           </div>
         </div>
       </div>`;
@@ -1819,127 +2741,211 @@
     return { total: et + eo, tin: et, tout: eo, estimated: true };
   }
 
-  /** Live progress block shown while an answer streams (thinking, routing, writing). */
-  function liveStatusHtml(m) {
-    if (!m.streaming) return "";
+  /** Build concise step list for active streaming or finished collapsible details. */
+  function workStepsList(m) {
     const ev = m.events || {};
-    const task = ev.task || ev.taskInfo?.task || ev.plan?.task || "";
+    const task = ev.task || m.meta?.auto?.task || m.meta?.task || "";
+    const drafts = fusionDrafts(m);
+    const planPanel = ev.plan?.panel || m.meta?.auto?.panel || [];
     const route = ev.route || null;
-    const drafts = (ev.drafts || []).filter(Boolean);
-    const planPanel = ev.plan?.panel || [];
     const hasPanel = drafts.length > 0 || planPanel.length > 0;
     const writing = !!m.content;
     const rows = [];
-    const done = (label, detail = "") => rows.push(`<li class="live-step done"><i class="live-dot">${ICONS.check}</i><span>${esc(label)}${detail ? `<em>${esc(detail)}</em>` : ""}</span></li>`);
-    const active = (label, detail = "") => rows.push(`<li class="live-step active"><i class="live-dot"></i><span>${esc(label)}${detail ? `<em>${esc(detail)}</em>` : ""}</span></li>`);
+    const done = (label, detail = "") => rows.push(`<li class="wk-step done"><span class="wk-dot">${ICONS.check}</span><span>${esc(label)}${detail ? `<em>${esc(detail)}</em>` : ""}</span></li>`);
+    const active = (label, detail = "") => rows.push(`<li class="wk-step active"><span class="wk-dot"></span><span>${esc(label)}${detail ? `<em>${esc(detail)}</em>` : ""}</span></li>`);
     if (task) {
-      done("Read the request", String(task).toUpperCase());
-      if (ev.web?.urls?.length) done("Read the link", `${ev.web.pages || 0} page(s)${(ev.web.images || []).length ? " + image" : ""}`);
-      if (ev.webPlan?.queries?.length) {
-        if (ev.web?.queries?.length) done("Searched the web", `${ev.web.engine || "web"}${ev.web.sources?.length ? ` · ${ev.web.sources.length} source${ev.web.sources.length === 1 ? "" : "s"}` : ""}`);
-        else active("Planning a web search", ev.webPlan.queries.join(" · "));
+      const comp = m.meta?.auto?.taskInfo?.complexity || ev.plan?.taskInfo?.complexity || "";
+      done("Task", `${String(task)}${comp ? ` · ${comp}` : ""}`);
+    }
+    const memInfo = ev.memory || m.meta?.memory;
+    if (memInfo?.count) done("Memory", `${memInfo.count} recalled`);
+    const skillsUsed = (ev.skills && ev.skills.length ? ev.skills : m.meta?.skills) || [];
+    if (skillsUsed.length) done("Skills", skillsUsed.map((sk) => sk.name || sk.id).join(", "));
+    if (ev.web?.urls?.length) done("Links", `${ev.web.pages || 0} read${(ev.web.images || []).length ? " + image" : ""}`);
+    if (ev.webPlan?.queries?.length || m.meta?.web?.queries?.length) {
+      const webData = ev.web || m.meta?.web;
+      if (webData?.queries?.length) done("Search", `${webData.engine || "web"}${webData.sources?.length ? ` · ${webData.sources.length} sources` : ""}`);
+      else if (m.streaming) active("Searching", ev.webPlan.queries.join(" · "));
+    }
+    const tools = (ev.tools && ev.tools.length ? ev.tools : m.meta?.tools) || [];
+    for (const tl of tools) {
+      if (tl.phase === "start") active(`Tool: ${tl.tool}`, tl.reason || "");
+      else done(`Tool: ${tl.tool}`, tl.summary || (tl.ok === false ? "failed" : "done"));
+    }
+    const stages = Array.isArray(ev.stages) ? ev.stages : [];
+    for (const sg of stages) {
+      if (sg.done === false && m.streaming) active(sg.label, sg.detail ? shortModelName(sg.detail) : "");
+      else done(sg.label, sg.detail ? shortModelName(sg.detail) : "");
+    }
+    if (!stages.length) {
+      if (m.meta?.blueprint?.by) done("Blueprint", shortModelName(m.meta.blueprint.by));
+      if (m.meta?.verified?.checked) {
+        done(m.meta.verified.refined ? "Refined preview" : "Verified preview", m.meta.verified.ok ? "passed" : "best effort");
       }
+    }
+    if (m.streaming) {
       const totalDrafts = drafts.length || planPanel.length;
       const okDrafts = drafts.filter((d) => d.status === "ok").length;
       if (hasPanel) {
-        if (writing || ev.judge?.done) done("Panel drafts", `${okDrafts}/${totalDrafts} ok`);
-        else active(`Reading ${totalDrafts} draft${totalDrafts === 1 ? "" : "s"}`, `${drafts.filter((d) => d.status && d.status !== "pending").length}/${totalDrafts} done`);
+        if (writing || ev.judge?.done) done("Drafts", `${okDrafts}/${totalDrafts} ok`);
+        else active(`Drafting (${drafts.filter((d) => d.status && d.status !== "pending").length}/${totalDrafts})`);
       }
+      if (ev.critique?.ranking?.length) done("Critique", `Top: ${shortModelName(ev.critique.ranking[0].model)}`);
       if (writing) {
-        if (hasPanel || ev.judge?.model) done("Judge", shortModelName(ev.judge?.model || ev.plan?.judge?.model || ""));
-        else if (route) done("Model", `${route.provider} · ${shortModelName(route.model)}`);
+        const jName = ev.judge?.model || ev.plan?.judge?.model || route?.model || "";
+        if (jName) done("Model", shortModelName(jName));
         active("Writing");
-      } else if (hasPanel) {
-        if (ev.judge?.started || okDrafts >= totalDrafts) active("Writing the answer");
+      } else if (hasPanel && (ev.judge?.started || okDrafts >= totalDrafts)) {
+        active("Synthesizing");
       } else if (ev.judge?.model) {
-        active("Working", `${ev.judge.provider || ""} · ${shortModelName(ev.judge.model)}`);
+        active("Thinking", shortModelName(ev.judge.model));
       } else if (route) {
-        active("Working", `${route.provider} · ${shortModelName(route.model)}`);
-      } else {
-        active("Choosing a model");
+        active("Thinking", shortModelName(route.model));
+      } else if (!task && !stages.length) {
+        active("Working on response");
       }
+    } else if (ev.critique?.ranking?.length) {
+      done("Critique", `Top: ${shortModelName(ev.critique.ranking[0].model)} (${ev.critique.ranking[0].score})`);
     }
-    const title = !task ? "Thinking" : writing ? "Writing" : "Working";
-    const tokens = m.content ? `· ~${fmtTokens(estimateTokens(m.content))} tokens` : "";
-    return `<div class="live-box" id="live-${esc(m.id)}">
-      <div class="live-head">
-        <span class="live-spin" aria-hidden="true"></span>
-        <span class="live-title">${esc(title)}</span>
-        <span class="live-nums"><span data-live-time>${fmtSecs(elapsedMs(m))}</span><span data-live-tokens>${esc(tokens)}</span></span>
-      </div>
-      ${rows.length ? `<ul class="live-steps">${rows.join("")}</ul>` : ""}
-    </div>`;
+    return rows;
   }
 
-  /** Footer stats shown when an answer ends: time spent and tokens used. */
+  /** Split optional <think>...</think> reasoning block out of message content and hide internal control tags while streaming. */
+  function splitThinkBlock(text) {
+    let raw = String(text || "");
+    const thinks = [];
+    raw = raw.replace(/<think>([\s\S]*?)<\/think>/gi, (_, inner) => {
+      if (String(inner || "").trim()) thinks.push(String(inner).trim());
+      return "";
+    });
+    const open = raw.match(/<think>([\s\S]*)$/i);
+    if (open) {
+      if (String(open[1] || "").trim()) thinks.push(String(open[1]).trim());
+      raw = raw.slice(0, open.index);
+    }
+    // Strip closed and partially-streamed <action> / <options> control tags from visible text (never inside an open code fence).
+    const openCode = (raw.match(/```/g) || []).length % 2 === 1;
+    const cleaned = raw
+      .replace(/<action>\s*\{[\s\S]*?<\/action>/gi, "")
+      .replace(/<options>\s*\{[\s\S]*?<\/options>/gi, "");
+    const answer = (openCode ? cleaned : cleaned.replace(/<(?:action|options)(?:\s*>[\s\S]*|\s*$)/i, "")).trim();
+    return { think: thinks.join("\n\n"), answer };
+  }
+
+  /** Footer stats shown at bottom-right: time + tokens in/out arrows + total tokens. */
   function msgStatsHtml(m) {
     if (m.streaming) return "";
     if (!m.content && !m.meta && !m.error) return "";
     const ms = elapsedMs(m);
-    if (!ms) return "";
     const tk = messageTokens(m);
-    const parts = [`<span>${esc(fmtSecs(ms))}</span>`];
-    if (tk.total > 0) parts.push(`<span>${tk.estimated ? "~" : ""}${esc(fmtTokens(tk.total))} tokens</span>`);
-    const detail = tk.tin && tk.tout ? `<span class="msg-stats-detail">in ${esc(fmtTokens(tk.tin))} · out ${esc(fmtTokens(tk.tout))}</span>` : "";
-    return `<div class="msg-stats">${parts.join('<span class="msg-stats-sep">·</span>')}${detail}</div>`;
+    const parts = [];
+    if (ms) parts.push(`<span>${esc(fmtSecs(ms))}</span>`);
+    if (tk.tin || tk.tout) {
+      const tot = tk.total || tk.tin + tk.tout;
+      parts.push(`<span class="tok-pair" title="Tokens in / out">↑${esc(fmtTokens(tk.tin || 0))} ↓${esc(fmtTokens(tk.tout || 0))}</span>`);
+      parts.push(`<span class="tok-total" title="Total tokens">${tk.estimated ? "~" : ""}${esc(fmtTokens(tot))} tk</span>`);
+    } else if (tk.total > 0) {
+      parts.push(`<span class="tok-total" title="Total tokens">${tk.estimated ? "~" : ""}${esc(fmtTokens(tk.total))} tk</span>`);
+    }
+    if (!parts.length) return "";
+    return `<div class="msg-stats">${parts.join('<span class="meta-sep">·</span>')}</div>`;
   }
 
-  function fusionBlockHtml(m) {
+  /** Gemini AI Studio-style collapsible Thinking ^ toggle (collapsed by default). */
+  function thinkFoldHtml(m, thinkText) {
+    if (!thinkText) return "";
+    const key = "think:" + m.id;
+    const isOpen = S.openWork.has(key);
+    const ms = elapsedMs(m);
+    const isThinkingNow = m.streaming && !splitThinkBlock(m.content || "").answer;
+    const label = isThinkingNow ? "Thinking" : ms ? `Thought for ${fmtSecs(ms)}` : "Thinking";
+    return `<details class="think-fold"${isOpen ? " open" : ""} data-work-id="${esc(key)}">
+      <summary>
+        ${isThinkingNow ? '<span class="wk-spin" aria-hidden="true"></span>' : '<span class="think-dot" aria-hidden="true">✦</span>'}
+        <span class="think-label">${esc(label)}</span>
+        <span class="fold-caret" aria-hidden="true">^</span>
+      </summary>
+      <div class="think-body">${esc(thinkText)}</div>
+    </details>`;
+  }
+
+  /** Unified minimal collapsible panel: decision routing, memory, tools, critique, and fusion drafts. Collapsed by default with ^ toggle. */
+  function workFoldHtml(m) {
+    const ev = m.events || {};
+    const meta = m.meta || null;
+    const a = meta?.auto || null;
+    const plan = ev.plan || null;
+    const taskInfo = a?.taskInfo || meta?.taskInfo || plan?.taskInfo || ev.taskInfo || null;
+    const task = a?.task || plan?.task || ev.task || "";
     const drafts = fusionDrafts(m);
-    if (!drafts.length) return "";
-    const judgeEv = m.events?.judge || m.meta?.fusion?.judge || {};
-    const ok = drafts.filter((d) => d.status === "ok").length;
-    const total = drafts.length || m.events?.draftTotal || 0;
-    const active = S.openDrafts[m.id] ?? -1;
-    const pills = drafts
-      .map((d, i) => {
-        const status = d.status || "pending";
-        return `<button class="draft-pill ${status} ${active === i ? "active" : ""}" type="button" data-draft="${i}" data-msg="${esc(m.id)}" title="${esc(d.error || d.model)}">
-          <span class="d-dot"></span>${esc(shortModelName(d.model))}${d.ms ? ` · ${Math.round(d.ms)}ms` : ""}${status === "failed" ? " · failed" : status === "aborted" ? " · stopped" : status === "pending" ? " · …" : ""}
-        </button>`;
-      })
-      .join("");
-    let view = "";
-    if (active >= 0 && drafts[active]) {
-      const d = drafts[active];
-      const body =
-        d.status === "ok"
-          ? `<div class="md">${mdToHtml(d.content)}</div>`
-          : d.status === "pending"
-            ? `<p class="muted small">Waiting for this draft…</p>`
-            : `<p class="muted small">${esc(d.error || (d.status === "aborted" ? "Stopped early after quorum was reached." : "This draft failed."))}</p>`;
-      view = `<div class="draft-view"><div class="draft-view-head"><span>Draft from <b>${esc(d.model)}</b> · ${esc(d.provider || "")}${d.keyLabel ? ` · key ${esc(d.keyLabel)}` : ""}</span><button class="link-btn" type="button" data-draft="-1" data-msg="${esc(m.id)}">Hide draft</button></div><div class="draft-view-body">${body}</div></div>`;
-    }
-    return `<div class="fusion-panel">
-      <div class="fusion-head"><span>Panel drafts</span><span>${ok}/${total} drafts${judgeEv.model ? ` · judge: ${esc(shortModelName(judgeEv.model))}${judgeEv.provider ? ` (${esc(judgeEv.provider)})` : ""}` : ""}</span></div>
-      <div class="fusion-drafts">${pills}</div>
-      ${view}
-      ${m.streaming && ok > 0 && !m.content ? `<p class="muted small" style="margin:0">The judge is writing the final answer…</p>` : ""}
-    </div>`;
-  }
+    const judge = a?.judge || plan?.judge || ev.judge || meta?.fusion?.judge || null;
+    const backups = a?.backups || plan?.backups || [];
+    const memInfo = ev.memory || meta?.memory || null;
+    const tools = (ev.tools && ev.tools.length ? ev.tools : meta?.tools) || [];
+    const hasContent = m.streaming || task || drafts.length || (judge && meta?.fusion) || backups.length || memInfo?.count || tools.length || ev.critique?.ranking?.length;
+    if (!hasContent) return "";
 
-  function scoreChip(m) {
-    if (!m.meta || m.meta.score == null) return "";
-    const p = m.meta.scoreParts;
-    return `<span class="chip" title="Quality / reliability / speed points">score ${m.meta.score}${p ? ` (${p.quality}/${p.reliability}/${p.speed})` : ""}</span>`;
-  }
-
-  function autoChips(meta) {
-    const a = meta.auto;
-    const chips = [];
-    chips.push(`<span class="chip teal" title="Task picked by the decision model">${esc(String(a.task || "").toUpperCase())}</span>`);
-    if (a.task === "image") {
-      chips.push(`<span class="chip">${esc(meta.providerName || meta.provider || "")}</span>`);
-    } else if (a.fusion) {
-      const panel = a.panel || [];
-      chips.push(`<span class="chip purple">fusion ${panel.filter((p) => p.status === "ok").length}/${panel.length}</span>`);
-      chips.push(`<span class="chip">judge ${esc(shortModelName(a.judge?.model || meta.resolvedModel || ""))}</span>`);
+    const isOpen = S.openWork.has(m.id);
+    const okCount = drafts.filter((d) => d.status === "ok").length;
+    const summaryParts = [];
+    if (m.streaming) {
+      const label = m.content ? "Writing" : drafts.length && okCount < drafts.length ? "Drafting" : "Working";
+      summaryParts.push(`<span class="wk-spin" aria-hidden="true"></span><span>${label}</span>`);
+      summaryParts.push(`<span class="wk-live-time" data-live-time>${fmtSecs(elapsedMs(m))}</span>`);
+      const tokLive = m.content ? `~${fmtTokens(estimateTokens(m.content))} tk` : "";
+      summaryParts.push(`<span class="wk-live-tok" data-live-tokens>${esc(tokLive)}</span>`);
     } else {
-      chips.push(`<span class="chip">${esc(meta.providerName || meta.provider || "")}</span>`);
+      summaryParts.push(`<span>Worked</span>`);
+      if (task) summaryParts.push(`<span>${esc(String(task))}</span>`);
+      if (memInfo?.count) summaryParts.push(`<span>${memInfo.count} mem</span>`);
+      if (drafts.length) summaryParts.push(`<span>${okCount}/${drafts.length} draft${drafts.length === 1 ? "" : "s"}</span>`);
+      else if (judge?.model) summaryParts.push(`<span>${esc(shortModelName(judge.model))}</span>`);
     }
-    if (meta.keyLabel) chips.push(`<span class="chip blue" title="API key used for this request">key ${esc(meta.keyLabel)}</span>`);
-    chips.push(`<span class="chip">${esc(strategyLabel("auto"))}</span>`);
-    return chips;
+
+    const innerParts = [];
+    const steps = workStepsList(m);
+    if (steps.length) innerParts.push(`<ul class="wk-steps">${steps.join("")}</ul>`);
+
+    if (taskInfo?.reason || judge?.model || backups.length || memInfo?.items?.length) {
+      const metaRows = [];
+      if (taskInfo?.reason) metaRows.push(`<div class="wk-row"><span class="wk-k">Reason</span><span>${esc(taskInfo.reason)}</span></div>`);
+      if (judge?.model) metaRows.push(`<div class="wk-row"><span class="wk-k">${drafts.length ? "Judge" : "Model"}</span><span class="mono">${esc(shortModelName(judge.model))}${judge.rating != null ? ` (${judge.rating})` : ""}${judge.fallback ? " · backup" : ""}</span></div>`);
+      if (backups.length) metaRows.push(`<div class="wk-row"><span class="wk-k">Backups</span><span class="mono">${backups.map((b) => esc(shortModelName(b.model)) + (b.exploration ? " (explore)" : b.isGem ? " (gem)" : "")).join(", ")}</span></div>`);
+      if (memInfo?.items?.length) metaRows.push(`<div class="wk-row"><span class="wk-k">Memory</span><span>${memInfo.items.map((it) => esc(it.content)).join(" · ")}</span></div>`);
+      if (metaRows.length) innerParts.push(`<div class="wk-meta">${metaRows.join("")}</div>`);
+    }
+
+    if (drafts.length) {
+      const active = S.openDrafts[m.id] ?? -1;
+      const chips = drafts
+        .map((d, i) => {
+          const status = d.status || "pending";
+          return `<button class="wk-draft ${status} ${active === i ? "active" : ""}" type="button" data-draft="${i}" data-msg="${esc(m.id)}" title="${esc(d.error || d.model)}"><span class="d-dot"></span>${esc(shortModelName(d.model))}${d.ms ? ` ${Math.round(d.ms)}ms` : ""}${status === "failed" ? " · err" : status === "aborted" ? " · stop" : ""}</button>`;
+        })
+        .join("");
+      let draftView = "";
+      if (active >= 0 && drafts[active]) {
+        const d = drafts[active];
+        const body =
+          d.status === "ok"
+            ? `<div class="md">${mdToHtml(d.content)}</div>`
+            : d.status === "pending"
+              ? `<p class="muted small">Waiting…</p>`
+              : `<p class="muted small">${esc(d.error || (d.status === "aborted" ? "Stopped after quorum." : "Draft failed."))}</p>`;
+        draftView = `<div class="wk-draft-view"><div class="wk-draft-head"><span class="mono">${esc(d.model)}${d.provider ? ` · ${esc(d.provider)}` : ""}</span><button class="link-btn" type="button" data-draft="-1" data-msg="${esc(m.id)}">Hide</button></div><div class="wk-draft-body">${body}</div></div>`;
+      }
+      innerParts.push(`<div class="wk-drafts">${chips}</div>${draftView}`);
+    }
+
+    const bodyHtml = innerParts.length ? `<div class="wk-body">${innerParts.join("")}</div>` : "";
+    return `<details class="work-fold"${isOpen ? " open" : ""}${m.streaming ? ` id="live-${esc(m.id)}"` : ""} data-work-id="${esc(m.id)}">
+      <summary>${summaryParts.join('<span class="meta-sep" aria-hidden="true">·</span>')}<span class="fold-caret" aria-hidden="true">^</span></summary>
+      ${bodyHtml}
+    </details>`;
+  }
+
+  function metaItemsHtml(items) {
+    return items.filter(Boolean).join(`<span class="meta-sep" aria-hidden="true">·</span>`);
   }
 
   function assistantMetaHtml(m) {
@@ -1948,104 +2954,100 @@
     const isFusion = meta ? meta.model === "fusion" || !!meta.auto?.fusion : draftCount > 0;
     const avatar = `<span class="msg-avatar ${isFusion ? "fusion" : ""}" aria-hidden="true">${ICONS.mark}</span>`;
     if (!meta) {
-      const dec = m.events?.decision;
-      const route = m.events?.route;
-      const plan = m.events?.plan;
-      const t = m.events?.task;
-      return `${avatar}<span class="msg-model">FusionRelay</span>
-        ${t ? `<span class="chip teal">${esc(String(t).toUpperCase())}</span>` : ""}
-        ${plan?.fusion ? `<span class="chip purple">fusion ${plan.panel.length}</span>` : ""}
-        ${dec ? `<span class="chip teal" title="${esc(dec.reason || "")}">Decision → ${esc(dec.preset)}</span>` : ""}
-        ${route ? `<span class="chip">${esc(route.provider)} · ${esc(shortModelName(route.model))}</span>` : ""}
-        ${m.error ? `<span class="chip red">failed</span>` : ""}`;
+      const items = [];
+      if (m.error) items.push(`<span class="meta-err">Failed</span>`);
+      return `${avatar}<span class="msg-model">FusionRelay</span>${items.length ? `<span class="msg-meta-inline">${metaItemsHtml(items)}</span>` : ""}`;
     }
-    const chips = [];
+    const items = [];
     const webEv = meta.web || m.events?.web;
     if (webEv?.queries?.length) {
       const n = webEv.sources?.length || 0;
-      chips.push(`<span class="chip blue" title="${esc(`Web search: ${(webEv.queries || []).join(" · ")}${webEv.engine ? ` (${webEv.engine})` : ""}${webEv.planBy ? ` · planned by ${webEv.planBy}` : ""}`)}">web${n ? ` · ${n} source${n === 1 ? "" : "s"}` : ""}</span>`);
+      items.push(`<span class="meta-blue">${n ? `${n} source${n === 1 ? "" : "s"}` : "Web"}</span>`);
     }
-    if (meta.auto) {
-      chips.push(...autoChips(meta));
-    } else if (meta.model === "fusion") {
-      chips.push(`<span class="chip purple">fusion</span>`);
-      if (meta.resolvedModel) chips.push(`<span class="chip">judge ${esc(shortModelName(meta.resolvedModel))}</span>`);
-      chips.push(`<span class="chip">panel ${meta.fusion?.panel?.filter((p) => p.status === "ok").length || 0}/${meta.fusion?.panel?.length || 0}</span>`);
-    } else {
-      if (meta.decision) chips.push(`<span class="chip teal" title="${esc(meta.decision.reason || "")}">Decision → ${esc(meta.decision.preset)}</span>`);
-      chips.push(`<span class="chip">${esc(meta.providerName || meta.provider || "")}</span>`);
-      if (meta.keyLabel) chips.push(`<span class="chip blue" title="API key used for this request">key ${esc(meta.keyLabel)}</span>`);
-      if (meta.strategy) chips.push(`<span class="chip">${esc(strategyLabel(meta.strategy))}</span>`);
-    }
-    chips.push(scoreChip(m));
     const failedAttempts = (meta.trace || []).filter((t) => !t.ok).length;
-    if (failedAttempts) chips.push(`<span class="chip amber">${failedAttempts} failover${failedAttempts === 1 ? "" : "s"}</span>`);
-    const shownModel = meta.model === "fusion" ? "fusion" : meta.resolvedModel || meta.model;
-    return `${avatar}<span class="msg-model" title="${esc(shownModel || "")}">${esc(shortModelName(shownModel || ""))}</span>${chips.join("")}`;
+    if (failedAttempts) items.push(`<span class="meta-warn">${failedAttempts} failover${failedAttempts === 1 ? "" : "s"}</span>`);
+    const shownModel = meta.model === "fusion" ? meta.resolvedModel || "fusion" : meta.resolvedModel || meta.model;
+    return `${avatar}<span class="msg-model" title="${esc(shownModel || "")}">${esc(shortModelName(shownModel || ""))}</span>${items.length ? `<span class="msg-meta-inline">${metaItemsHtml(items)}</span>` : ""}`;
   }
 
-  // The decision model's "thinking": task, judge, panel drafts, and backups for this answer.
-  function routePlanHtml(m) {
-    const meta = m.meta;
-    const a = meta?.auto || null;
-    if (meta && !a) return "";
-    const plan = m.events?.plan || null;
-    const taskInfo = a?.taskInfo || meta?.taskInfo || plan?.taskInfo || m.events?.taskInfo || null;
-    const task = a?.task || plan?.task || m.events?.task || null;
-    if (!task) return "";
-    const info = taskInfo || {};
-    const dim = task === "image" ? "img" : task;
-    const dimLabel = String(dim).toUpperCase();
-    const rows = [];
-    rows.push(
-      `<div class="plan-row"><span class="plan-k">TASK</span><span class="chip solid">${esc(String(task).toUpperCase())}</span>${info.reason ? `<span>${esc(info.reason)}</span>` : ""}${info.confidence ? `<span class="muted">· ${Math.round(Number(info.confidence) * 100)}%</span>` : ""}${info.by ? `<span class="muted">· by ${esc(shortModelName(info.by))}</span>` : ""}</div>`,
-    );
-    const grade = (x, extra = "") => (x ? `<span class="chip" title="${esc(x.provider || "")}${x.key ? ` · ${esc(x.key)}` : ""}">${esc(shortModelName(x.model))}${x.rating != null ? ` · ${esc(dimLabel)} ${x.rating}` : ""}${extra}</span>` : "");
-    if (task === "image") {
-      const primary = a ? { model: meta.model, provider: meta.providerName || meta.provider, rating: a.panel?.[0]?.rating ?? null } : plan?.primary;
-      const backups = a?.backups || plan?.backups || [];
-      rows.push(`<div class="plan-row"><span class="plan-k">IMAGE MODEL</span>${grade(primary)}${backups.length ? `<span class="plan-arrow">→</span><span class="plan-k">BACKUPS</span>${backups.map((b) => grade(b)).join("")}` : ""}</div>`);
-    } else {
-      const fusion = a ? !!a.fusion : !!(plan?.fusion);
-      let judge = a?.judge || plan?.judge || null;
-      if (!a && judge && !judge.rating && plan?.judge) judge = plan.judge;
-      if (!a && !judge && m.events?.route) judge = { model: m.events.route.model, provider: m.events.route.provider, rating: null };
-      const panel = a?.panel || plan?.panel || [];
-      const backups = a?.backups || plan?.backups || [];
-      if (judge) rows.push(`<div class="plan-row"><span class="plan-k">${fusion ? "JUDGE" : "MODEL"}</span>${grade(judge, judge.fallback ? " · backup" : "")}<span class="muted">${fusion ? "writes the final answer from the panel drafts" : "answers directly, with backups ready"}</span></div>`);
-      if (panel.length) rows.push(`<div class="plan-row"><span class="plan-k">PANEL</span>${panel.map((p) => grade(p, p.status && p.status !== "ok" ? ` · ${p.status}` : "")).join("")}</div>`);
-      if (backups.length) rows.push(`<div class="plan-row"><span class="plan-k">BACKUPS</span>${backups.map((b) => grade(b)).join("")}</div>`);
-    }
-    return `<div class="route-plan">${rows.join("")}</div>`;
+  /** Embedded inline web images (ChatGPT-style) — only shown when the query actually warrants visuals. */
+  function webImagesHtml(m) {
+    const web = m.meta?.web || m.events?.web;
+    if (!web || web.showImages !== true) return "";
+    const raw = Array.isArray(web.images) ? web.images : [];
+    const imgs = raw
+      .map((im) => (typeof im === "string" ? { url: im, thumb: im, alt: "", sourceUrl: im, domain: "" } : im))
+      .filter((im) => im && /^https?:\/\//i.test(im.url || im.thumb || ""))
+      .slice(0, 4);
+    if (!imgs.length) return "";
+    return `<div class="web-imgs" role="list">${imgs
+      .map((im) => {
+        const src = im.thumb || im.url;
+        const href = im.sourceUrl || im.url || src;
+        const cap = im.domain || im.alt || "";
+        return `<a class="web-img-card" role="listitem" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(im.alt || cap)}">
+          <img src="${esc(src)}" data-alt-src="${esc(im.url || "")}" alt="${esc(im.alt || "web image")}" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.web-img-card')?.remove()">
+          ${cap ? `<span class="web-img-cap">${esc(cap)}</span>` : ""}
+        </a>`;
+      })
+      .join("")}</div>`;
   }
 
-  /** Source cards for answers that used web search. */
+  /** Minimal borderless sources toggle (^ caret, collapsed by default). */
   function webSourcesHtml(m) {
     const web = m.meta?.web || m.events?.web;
     const sources = web?.sources || [];
     if (!sources.length) return "";
-    const tip = `${(web.queries || []).join(" · ")}${web.engine ? ` · ${web.engine}` : ""}${web.planBy ? ` · planned by ${web.planBy}` : ""}`;
     return `<details class="web-sources">
-      <summary><span>Web sources (${sources.length})</span><span class="tiny" title="${esc(tip)}">${esc(web.engine || "")}${web.planBy ? ` · planned by ${esc(web.planBy)}` : ""}</span></summary>
-      <ol>${sources.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title || s.url)}</a>${s.snippet ? `<span>${esc(s.snippet)}</span>` : ""}</li>`).join("")}</ol>
+      <summary><span>Sources (${sources.length})</span>${web.engine ? `<span class="tiny muted">· ${esc(web.engine)}</span>` : ""}<span class="fold-caret" aria-hidden="true">^</span></summary>
+      <ol>${sources.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title || s.url)}</a>${s.domain ? ` <span class="tiny muted">${esc(s.domain)}</span>` : ""}${s.snippet ? `<div class="ws-snip">${esc(s.snippet)}</div>` : ""}</li>`).join("")}</ol>
     </details>`;
+  }
+
+  /** Claude-style inline approval card for agent write_file / run_command actions. */
+  function permissionCardHtml(m) {
+    const perm = m.pendingApproval || m.meta?.pendingApproval || m.events?.pendingApproval;
+    if (!perm || perm.resolved) return "";
+    const detail = perm.args?.command || perm.args?.path || JSON.stringify(perm.args || {}).slice(0, 140);
+    return `<div class="perm-card" data-perm-msg="${esc(m.id)}">
+      <div class="perm-head"><span class="perm-tag">${esc(perm.tool)}</span><span>${esc(perm.reason || "Needs approval")}</span></div>
+      <div class="perm-cmd mono">${esc(detail)}</div>
+      <div class="perm-btns">
+        <button class="btn primary sm" type="button" data-perm-act="allow" data-perm-msg="${esc(m.id)}">Allow</button>
+        <button class="btn outline sm" type="button" data-perm-act="deny" data-perm-msg="${esc(m.id)}">Deny</button>
+      </div>
+    </div>`;
+  }
+
+  /** ChatGPT-style interactive MCQ / follow-up option chips below an answer. */
+  function optionsCardHtml(m) {
+    if (m.streaming) return "";
+    const opts = m.events?.options || m.meta?.options;
+    if (!opts || !Array.isArray(opts.options) || !opts.options.length) return "";
+    const q = opts.question ? `<div class="opt-q">${esc(opts.question)}</div>` : "";
+    const btns = opts.options
+      .map((label, i) => `<button class="opt-chip" type="button" data-opt-pick="${esc(label)}" data-opt-msg="${esc(m.id)}" data-opt-idx="${i}">${esc(label)}</button>`)
+      .join("");
+    return `<div class="opt-wrap">${q}<div class="opt-row">${btns}</div></div>`;
   }
 
   function assistantBodyHtml(m) {
     const parts = [];
-    if (m.streaming) parts.push(liveStatusHtml(m));
-    if (m.events?.plan || m.events?.task || m.meta?.auto) {
-      const plan = routePlanHtml(m);
-      if (plan) parts.push(plan);
-    }
-    if (m.events?.drafts?.length || m.meta?.fusion?.panel?.length) parts.push(fusionBlockHtml(m));
-    if (m.content) {
+    const { think, answer } = splitThinkBlock(m.content || "");
+    const fold = workFoldHtml(m);
+    if (fold) parts.push(fold);
+    const thinkFold = thinkFoldHtml(m, think);
+    if (thinkFold) parts.push(thinkFold);
+    if (answer) {
       const att = !m.streaming && !m.error ? extractArtifacts(m) : null;
-      parts.push(`<div class="md">${mdToHtml(m.content, { msgId: m.id, attachments: att })}${m.streaming ? '<span class="typing-cursor"></span>' : ""}</div>`);
+      parts.push(`<div class="md">${mdToHtml(answer, { msgId: m.id, attachments: att })}${m.streaming ? '<span class="typing-cursor"></span>' : ""}</div>`);
     } else if (m.error) {
-      parts.push(`<div class="md"><p>${esc(m.error)}</p>${m.streaming === false ? `<p class="muted small">The router stops when no model can do the task. Logs on the left show each attempt.</p>` : ""}</div>`);
+      parts.push(`<div class="md"><p>${esc(m.error)}</p></div>`);
     }
+    if (!m.streaming) parts.push(webImagesHtml(m));
+    if (!m.streaming) parts.push(permissionCardHtml(m));
     if (!m.streaming) parts.push(webSourcesHtml(m));
+    if (!m.streaming) parts.push(optionsCardHtml(m));
     if (m.meta?.trace?.length) {
       const open = S.openLogs.has("trace:" + m.id);
       parts.push(`<div class="trace-box" ${open ? "" : "hidden"}>${traceLines(m.meta.trace)}</div>`);
@@ -2053,17 +3055,32 @@
     return parts.join("");
   }
 
+  function userAttsHtml(atts) {
+    if (!Array.isArray(atts) || !atts.length) return "";
+    return `<div class="msg-atts">${atts
+      .map((a) => {
+        const src = a.dataUrl || a.url || "";
+        if (a.kind === "image" && src) {
+          return `<a class="msg-att-img" href="${esc(src)}" target="_blank" rel="noopener noreferrer" title="${esc(a.name)}"><img src="${esc(src)}" alt="${esc(a.name)}" loading="lazy"></a>`;
+        }
+        if (a.url) {
+          return `<a class="msg-att-file" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${a.kind === "image" ? ICONS.image : ICONS.fileText}<span>${esc(a.name)}</span></a>`;
+        }
+        return `<span class="msg-att-file">${a.kind === "image" ? ICONS.image : ICONS.fileText}<span>${esc(a.name)}</span></span>`;
+      })
+      .join("")}</div>`;
+  }
+
   function messageHtml(m) {
     if (m.role === "user") {
-      return `<div class="msg user" id="msg-${esc(m.id)}"><div class="msg-user-bubble">${esc(m.content)}</div></div>`;
+      return `<div class="msg user" id="msg-${esc(m.id)}">${userAttsHtml(m.attachments)}${m.content ? `<div class="msg-user-bubble">${esc(m.content)}</div>` : ""}</div>`;
     }
     const traceOpen = S.openLogs.has("trace:" + m.id);
     const actions = !m.streaming
       ? `<div class="msg-actions">
-          ${m.content ? `<button class="mini-btn" type="button" data-copy-msg="${esc(m.id)}">Copy</button>` : ""}
-          ${m.meta?.trace?.length ? `<button class="mini-btn" type="button" data-toggle-trace="${esc(m.id)}">${traceOpen ? "Hide trace" : `Trace (${m.meta.trace.length})`}</button>` : ""}
-          ${m.meta?.trace?.length ? `<button class="mini-btn" type="button" data-copy-trace="${esc(m.id)}" title="Copy trace">Copy trace</button>` : ""}
-          ${m.error ? `<button class="mini-btn" type="button" data-retry-msg="${esc(m.id)}">Try again</button>` : ""}
+          ${m.content ? `<button class="icon-act" type="button" data-copy-msg="${esc(m.id)}" title="Copy" aria-label="Copy">${ICONS.copy}</button>` : ""}
+          ${m.meta?.trace?.length ? `<button class="icon-act${traceOpen ? " active" : ""}" type="button" data-toggle-trace="${esc(m.id)}" title="Trace (${m.meta.trace.length})" aria-label="Trace">${ICONS.trace}</button>` : ""}
+          ${m.error ? `<button class="icon-act" type="button" data-retry-msg="${esc(m.id)}" title="Retry" aria-label="Retry">${ICONS.refresh}</button>` : ""}
         </div>`
       : "";
     const stats = msgStatsHtml(m);
@@ -2077,17 +3094,16 @@
 
   function chatEmptyHtml() {
     const suggestions = [
-      { label: "Build a sample HTML page", prompt: "Show me a sample index.html landing page for a small coffee shop." },
+      { label: "Build a landing page", prompt: "Show me a sample index.html landing page for a small coffee shop." },
       { label: "Generate an image", prompt: "Generate an image of a mountain lake at night." },
       { label: "Write a debounce helper", prompt: "Write a debounce function in JavaScript with a short usage example." },
       { label: "Compare REST vs GraphQL", prompt: "Compare REST and GraphQL in a compact table with 4 rows." },
     ];
     return `<div class="chat-empty">
       <div class="chat-empty-mark" aria-hidden="true">${ICONS.mark}</div>
-      <h2>What can I help with?</h2>
-      <p>Auto reads each request, picks the task, and sends it to the best rated model. Pages, images, PDFs, documents, and site links open in the preview panel.</p>
+      <h2>How can I help?</h2>
       <div class="suggestions">
-        ${suggestions.map((s) => `<button class="suggestion" type="button" data-prompt="${esc(s.prompt)}"><b>${esc(s.label)}</b>${esc(s.prompt)}</button>`).join("")}
+        ${suggestions.map((s) => `<button class="suggestion" type="button" data-prompt="${esc(s.prompt)}">${esc(s.label)}</button>`).join("")}
       </div>
     </div>`;
   }
@@ -2106,11 +3122,9 @@
   }
 
   function updateAssistantDom(m, { forceScroll = false } = {}) {
+    // Only touch the DOM when this message belongs to the currently visible chat (parallel background chats keep mutating in memory).
     const el = document.getElementById("msg-" + m.id);
-    if (!el) {
-      renderChatThread();
-      return;
-    }
+    if (!el) return;
     const scroller = $("#chatScroll");
     const near = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 160;
     const metaEl = el.querySelector(".msg-meta");
@@ -2150,7 +3164,7 @@
   function currentCanvasArtifact() {
     const c = S.canvas;
     if (!c.msgId) return null;
-    const m = S.messages.find((x) => x.id === c.msgId);
+    const m = c.msgId === "__storage__" ? S.virtualPreviewMsg : S.messages.find((x) => x.id === c.msgId);
     if (!m) return null;
     const att = extractArtifacts(m);
     if (!att.list.length) return null;
@@ -2158,14 +3172,82 @@
     return { m, att, idx, art: att.list[idx] };
   }
 
-    function openCanvas(msgId, idx) {
-    const m = S.messages.find((x) => x.id === msgId);
+  function syncLivePreview(art) {
+    if (!art || (art.kind !== "html" && art.kind !== "svg") || !art.code) return;
+    const html = buildPreviewDoc(art);
+    fetch("/api/preview/live", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ html, title: art.title || art.fileName || "Canvas Preview" }),
+    }).catch(() => {});
+  }
+
+  function pushCanvasSnapshot(entry) {
+    if (!entry) return;
+    const hist = S.canvasHistory;
+    const cur = hist[S.canvasCursor];
+    if (cur && cur.key && cur.key === entry.key) return;
+    if (S.canvasCursor < hist.length - 1) {
+      S.canvasHistory = hist.slice(0, S.canvasCursor + 1);
+    }
+    S.canvasHistory.push(entry);
+    if (S.canvasHistory.length > 30) S.canvasHistory.shift();
+    S.canvasCursor = S.canvasHistory.length - 1;
+  }
+
+  function stepCanvasHistory(delta) {
+    if (!S.canvasHistory.length) return;
+    const target = Math.max(0, Math.min(S.canvasHistory.length - 1, S.canvasCursor + delta));
+    if (target === S.canvasCursor) return;
+    S.canvasCursor = target;
+    const snap = S.canvasHistory[target];
+    if (!snap) return;
+    const foundMsg = S.messages.find((x) => x.id === snap.msgId);
+    if (foundMsg) {
+      S.canvas = { ...S.canvas, msgId: snap.msgId, idx: snap.idx, mode: "preview" };
+      S.virtualPreviewMsg = null;
+    } else {
+      S.virtualPreviewMsg = {
+        id: snap.msgId || "__virtual_preview__",
+        role: "assistant",
+        content: snap.code ? "```" + (snap.kind || "html") + "\n" + snap.code + "\n```" : snap.url || "",
+      };
+      S.canvas = { ...S.canvas, msgId: S.virtualPreviewMsg.id, idx: 0, mode: "preview" };
+    }
+    if (snap.kind === "html" || snap.kind === "svg") {
+      syncLivePreview({ kind: snap.kind, code: snap.code, title: snap.title, fileName: snap.fileName });
+    }
+    renderPanel();
+  }
+
+  function openCanvas(msgId, idx, recordHistory = true) {
+    const m = msgId === "__storage__" || (S.virtualPreviewMsg && S.virtualPreviewMsg.id === msgId)
+      ? S.virtualPreviewMsg
+      : S.messages.find((x) => x.id === msgId);
     if (!m) return;
     const att = extractArtifacts(m);
     if (!att.list.length) return;
-    S.canvas = { ...S.canvas, msgId, idx: Math.min(Math.max(0, Number(idx) || 0), att.list.length - 1), mode: "preview" };
+    const safeIdx = Math.min(Math.max(0, Number(idx) || 0), att.list.length - 1);
+    const art = att.list[safeIdx];
+    S.virtualPreviewMsg = msgId === "__storage__" ? S.virtualPreviewMsg : null;
+    S.canvas = { ...S.canvas, msgId: m.id, idx: safeIdx, mode: "preview" };
     S.panelOpen = true;
     S.panelTab = "preview";
+    if (recordHistory && art) {
+      pushCanvasSnapshot({
+        msgId: m.id,
+        idx: safeIdx,
+        title: art.title || art.fileName || "Preview",
+        fileName: art.fileName || "preview.html",
+        kind: art.kind,
+        code: art.code ?? null,
+        url: art.url ?? "",
+        key: `${m.id}:${safeIdx}:${art.fileName}:${art.code ? art.code.length : ""}`,
+      });
+    }
+    if (art && (art.kind === "html" || art.kind === "svg")) {
+      syncLivePreview(art);
+    }
     applyCanvasLayout();
     renderPanel();
     scrollChat(false);
@@ -2265,6 +3347,8 @@
 
   const PANEL_TABS = [
     { id: "preview", label: "Preview", icon: "panel" },
+    { id: "tasks", label: "Tasks", icon: "tasks" },
+    { id: "memory", label: "Memory", icon: "brain" },
     { id: "terminal", label: "Terminal", icon: "terminal" },
     { id: "browser", label: "Browser", icon: "browser" },
     { id: "files", label: "Files", icon: "files" },
@@ -2272,23 +3356,30 @@
 
   function openPanel(tab = "terminal") {
     if (!PANEL_TABS.some((t) => t.id === tab)) tab = "terminal";
-    if (tab === "preview" && !currentCanvasArtifact()) tab = "terminal";
+    if (tab === "preview" && !currentCanvasArtifact()) tab = "tasks";
     S.panelOpen = true;
     S.panelTab = tab;
     applyCanvasLayout();
     renderPanel();
+    if (tab === "tasks") { loadTasks(); loadPorts(); }
+    if (tab === "memory") loadMemory();
     if (tab === "terminal") setTimeout(() => $("#termInput")?.focus(), 40);
-    if (tab === "browser") setTimeout(() => $("#browserUrl")?.focus(), 40);
+    if (tab === "browser") { loadPorts(); setTimeout(() => $("#browserUrl")?.focus(), 40); }
     if (tab === "files" && !S.files.entries.length) loadFiles(S.files.path || "");
   }
 
   function closePanel() {
     S.panelOpen = false;
+    if (S.tasks.timer) {
+      clearTimeout(S.tasks.timer);
+      S.tasks.timer = null;
+    }
     applyCanvasLayout();
   }
 
   const SLASH_COMMANDS = [
     { cmd: "/web", label: "Web search", hint: "Search the web with this message", action: () => toggleWebSearch() },
+    { cmd: "/tasks", label: "Tasks", hint: "Open background task agent", action: () => openPanel("tasks") },
     { cmd: "/terminal", label: "Terminal", hint: "Open the terminal panel", action: () => openPanel("terminal") },
     { cmd: "/browser", label: "Browser", hint: "Open the browser panel", action: () => openPanel("browser") },
     { cmd: "/files", label: "Files", hint: "Open the files panel", action: () => openPanel("files") },
@@ -2347,20 +3438,250 @@
     return true;
   }
 
-  /** The + menu in the composer: web search plus the right-side tools. */
+  function renderComposerAttachments() {
+    const el = $("#composerAttachments");
+    if (!el) return;
+    const list = S.attachments || [];
+    const mediaChip = S.mediaMode
+      ? `<div class="att-chip media-mode-chip">
+          <span class="att-ico">${ICONS[S.mediaMode] || ICONS.image}</span>
+          <span class="att-name">Generate ${esc(S.mediaMode)}</span>
+          <button type="button" class="att-rm" data-media-rm aria-label="Clear media mode">${ICONS.x}</button>
+        </div>`
+      : "";
+    if (!list.length && !mediaChip) {
+      el.hidden = true;
+      el.innerHTML = "";
+      return;
+    }
+    el.hidden = false;
+    el.innerHTML =
+      mediaChip +
+      list
+        .map((a) => {
+          if (a.kind === "image") {
+            return `<div class="att-chip att-image" title="${esc(a.name)}">
+              <img src="${esc(a.dataUrl)}" alt="${esc(a.name)}">
+              <span class="att-name">${esc(a.name)}</span>
+              <button type="button" class="att-rm" data-att-rm="${esc(a.id)}" aria-label="Remove ${esc(a.name)}">${ICONS.x}</button>
+            </div>`;
+          }
+          return `<div class="att-chip" title="${esc(a.name)}">
+            <span class="att-ico">${ICONS.fileText}</span>
+            <span class="att-name">${esc(a.name)}</span>
+            <button type="button" class="att-rm" data-att-rm="${esc(a.id)}" aria-label="Remove ${esc(a.name)}">${ICONS.x}</button>
+          </div>`;
+        })
+        .join("");
+  }
+
+  function readImageAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Could not read image."));
+      reader.onload = () => {
+        const raw = String(reader.result || "");
+        if ((file.type === "image/svg+xml" || file.type === "image/gif") && file.size <= 220 * 1024) {
+          resolve({ dataUrl: raw, mime: file.type });
+          return;
+        }
+        const img = new Image();
+        img.onload = () => {
+          const maxEdge = 1280;
+          let { width, height } = img;
+          const resized = width > maxEdge || height > maxEdge;
+          if (resized) {
+            const s = maxEdge / Math.max(width, height);
+            width = Math.round(width * s);
+            height = Math.round(height * s);
+          }
+          // Preserve crisp PNG/pixel/ASCII/UI screenshots without lossy JPEG blur when already compact.
+          if (!resized && raw.length <= 380 * 1024) {
+            resolve({ dataUrl: raw, mime: file.type || "image/png" });
+            return;
+          }
+          const c = document.createElement("canvas");
+          c.width = Math.max(1, width);
+          c.height = Math.max(1, height);
+          const ctx = c.getContext("2d");
+          ctx.fillStyle = "#18181b";
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          const isPngLike = /png|webp/i.test(file.type || "");
+          const encoded = isPngLike && width <= 1024 && height <= 1024
+            ? c.toDataURL("image/png")
+            : c.toDataURL("image/jpeg", 0.88);
+          const finalUrl = encoded.length < raw.length ? encoded : raw;
+          const finalMime = finalUrl === encoded ? (finalUrl.startsWith("data:image/png") ? "image/png" : "image/jpeg") : file.type || "image/png";
+          resolve({ dataUrl: finalUrl, mime: finalMime });
+        };
+        img.onerror = () => resolve({ dataUrl: raw, mime: file.type || "image/png" });
+        img.src = raw;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function extractPdfText(file) {
+    const pdfjs = await loadPdfJs();
+    const data = new Uint8Array(await file.arrayBuffer());
+    const pdf = await pdfjs.getDocument({ data }).promise;
+    const maxPages = Math.min(pdf.numPages, 12);
+    const chunks = [];
+    for (let n = 1; n <= maxPages; n++) {
+      const page = await pdf.getPage(n);
+      const tc = await page.getTextContent();
+      const line = tc.items.map((it) => it.str || "").join(" ").replace(/\s+/g, " ").trim();
+      if (line) chunks.push(`[Page ${n}] ${line}`);
+    }
+    return chunks.join("\n\n").slice(0, 120000);
+  }
+
+  async function addFilesToComposer(fileList, defaultPrompt = "") {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    let added = 0;
+    for (const file of files) {
+      if (S.attachments.length >= 6) {
+        toast("Up to 6 attachments per message.", "err");
+        break;
+      }
+      const isImg = /^image\//i.test(file.type) || /\.(png|jpe?g|webp|gif|bmp|avif|svg)$/i.test(file.name);
+      const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+      try {
+        if (isImg) {
+          if (file.size > 12 * 1024 * 1024) {
+            toast(`${file.name} is over 12 MB.`, "err");
+            continue;
+          }
+          const { dataUrl, mime } = await readImageAsDataUrl(file);
+          S.attachments.push({ id: uid("att"), kind: "image", name: file.name, mime, size: file.size, dataUrl });
+          added++;
+        } else if (isPdf) {
+          let text = "";
+          try {
+            text = await extractPdfText(file);
+          } catch {
+            text = "";
+          }
+          S.attachments.push({ id: uid("att"), kind: "file", name: file.name, mime: "application/pdf", size: file.size, text });
+          added++;
+        } else {
+          if (file.size > 2 * 1024 * 1024) {
+            toast(`${file.name} is over 2 MB.`, "err");
+            continue;
+          }
+          const text = (await file.text()).slice(0, 120000);
+          S.attachments.push({ id: uid("att"), kind: "file", name: file.name, mime: file.type || "text/plain", size: file.size, text });
+          added++;
+        }
+      } catch (e) {
+        toast(e?.message || `Could not read ${file.name}.`, "err");
+      }
+    }
+    if (added) {
+      renderComposerAttachments();
+      const ta = $("#chatInput");
+      if (defaultPrompt && ta && !ta.value.trim()) {
+        ta.value = defaultPrompt;
+        autoGrow();
+      }
+      ta?.focus();
+    }
+  }
+
+  function buildApiContentForMessage(m) {
+    const atts = Array.isArray(m.attachments) ? m.attachments : [];
+    const textParts = [];
+    if (m.content) textParts.push(m.content);
+    for (const a of atts) {
+      if (a.kind === "file") {
+        if (a.text) textParts.push(`\n--- Attached file: ${a.name} ---\n${a.text}\n--- End of ${a.name} ---`);
+        else textParts.push(`\n[Attached file: ${a.name}]`);
+      }
+    }
+    const combinedText = textParts.join("\n").trim();
+    const images = atts.filter((a) => a.kind === "image" && a.dataUrl);
+    if (!images.length) return combinedText;
+    const parts = [];
+    if (combinedText) parts.push({ type: "text", text: combinedText });
+    for (const img of images) parts.push({ type: "image_url", image_url: { url: img.dataUrl } });
+    return parts;
+  }
+
+  /** ChatGPT-style + menu: upload/analyze image & file, web search, tools. */
   function openComposerMenu(anchor) {
-    const skills = (S.state?.skills || []).map((sk) => ({
-      label: sk.displayName || sk.name,
-      icon: ICONS.mark,
-      action: () => showPage("skills"),
-    }));
     openMenu(anchor, [
-      { label: S.webSearch ? "Web search: on" : "Web search: off", icon: ICONS.globe, action: () => toggleWebSearch() },
+      {
+        label: "Upload image",
+        icon: ICONS.image,
+        action: () => {
+          S.pendingAnalyzePrompt = "";
+          $("#imageFileInput")?.click();
+        },
+      },
+      {
+        label: "Upload file",
+        icon: ICONS.paperclip,
+        action: () => {
+          S.pendingAnalyzePrompt = "";
+          $("#docFileInput")?.click();
+        },
+      },
+      {
+        label: "Analyze image",
+        icon: ICONS.scan,
+        action: () => {
+          S.pendingAnalyzePrompt = "Analyze this image in detail.";
+          $("#imageFileInput")?.click();
+        },
+      },
+      {
+        label: "Analyze file",
+        icon: ICONS.fileText,
+        action: () => {
+          S.pendingAnalyzePrompt = "Analyze this file and summarize the key points.";
+          $("#docFileInput")?.click();
+        },
+      },
+      { divider: true },
+      {
+        label: "Generate image",
+        icon: ICONS.image,
+        checked: S.mediaMode === "image",
+        action: () => {
+          S.mediaMode = S.mediaMode === "image" ? "" : "image";
+          renderComposerAttachments();
+          $("#chatInput")?.focus();
+        },
+      },
+      {
+        label: "Generate audio",
+        icon: ICONS.audio,
+        checked: S.mediaMode === "audio",
+        action: () => {
+          S.mediaMode = S.mediaMode === "audio" ? "" : "audio";
+          renderComposerAttachments();
+          $("#chatInput")?.focus();
+        },
+      },
+      {
+        label: "Generate video",
+        icon: ICONS.video,
+        checked: S.mediaMode === "video",
+        action: () => {
+          S.mediaMode = S.mediaMode === "video" ? "" : "video";
+          renderComposerAttachments();
+          $("#chatInput")?.focus();
+        },
+      },
+      { divider: true },
+      { label: "Web search", icon: ICONS.globe, checked: !!S.webSearch, action: () => toggleWebSearch() },
+      { label: "Memory", icon: ICONS.brain, action: () => openPanel("memory") },
+      { label: "Background task", icon: ICONS.tasks, action: () => openPanel("tasks") },
       { label: "Terminal", icon: ICONS.terminal, action: () => openPanel("terminal") },
       { label: "Browser", icon: ICONS.browser, action: () => openPanel("browser") },
       { label: "Files", icon: ICONS.files, action: () => openPanel("files") },
-      ...skills,
-      { label: "New chat", icon: ICONS.plus, action: () => newChat() },
     ]);
   }
 
@@ -2369,10 +3690,12 @@
     const cur = S.panelOpen ? S.panelTab : "";
     openMenu(anchor, [
       hasArt ? { label: cur === "preview" ? "Preview (open)" : "Preview", icon: ICONS.panel, action: () => openPanel("preview") } : null,
+      { label: cur === "tasks" ? "Tasks (open)" : "Tasks", icon: ICONS.tasks, action: () => openPanel("tasks") },
+      { label: cur === "memory" ? "Memory (open)" : "Memory", icon: ICONS.brain, action: () => openPanel("memory") },
       { label: cur === "terminal" ? "Terminal (open)" : "Terminal", icon: ICONS.terminal, action: () => openPanel("terminal") },
       { label: cur === "browser" ? "Browser (open)" : "Browser", icon: ICONS.browser, action: () => openPanel("browser") },
       { label: cur === "files" ? "Files (open)" : "Files", icon: ICONS.files, action: () => openPanel("files") },
-      S.panelOpen ? { label: "Close the panel", icon: ICONS.x, action: () => { closePanel(); renderPanel(); } } : null,
+      S.panelOpen ? { label: "Close panel", icon: ICONS.x, action: () => { closePanel(); renderPanel(); } } : null,
     ]);
   }
 
@@ -2473,8 +3796,36 @@
   function normalizeBrowserUrl(raw) {
     let u = String(raw || "").trim();
     if (!u) return "";
-    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = (/^(localhost|127\.|\[::1\])/i.test(u) ? "http://" : "https://") + u;
-    return u;
+    // Bare port: "5173", ":3000" -> http://localhost:<port>
+    const barePort = u.match(/^:?(\d{2,5})(\/.*)?$/);
+    if (barePort) return `http://localhost:${barePort[1]}${barePort[2] || ""}`;
+    // Explicit localhost / loopback / IP with optional port
+    if (/^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(:\d+)?(\/.*)?$/i.test(u)) return "http://" + u;
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) return u;
+    // Domain-like input (contains dot, no spaces)
+    if (!/\s/.test(u) && /^[^\s/?#]+\.[^\s/?#]+/.test(u)) return "https://" + u;
+    // Otherwise search with Google (default browser engine)
+    return `https://www.google.com/search?q=${encodeURIComponent(u)}`;
+  }
+
+  async function loadPorts() {
+    try {
+      const data = await api("/api/ports");
+      S.ports = Array.isArray(data.ports) ? data.ports : [];
+      if (S.panelOpen && (S.panelTab === "tasks" || S.panelTab === "browser")) renderPanel();
+    } catch {}
+  }
+
+  function livePortsBarHtml() {
+    const ports = Array.isArray(S.ports) ? S.ports : [];
+    const btns = ports.length
+      ? ports.map((p) => `<button class="port-chip" type="button" data-browser-go="${esc(p.url)}" title="Open ${esc(p.url)} in Browser"><span class="port-dot"></span>:${esc(p.port)}${p.port === 3000 ? " app" : ""}</button>`).join("")
+      : `<span class="tiny muted">No extra ports detected</span>`;
+    return `<div class="browser-quick">
+      <span class="muted tiny">Engine: Google · Live:</span>
+      <button class="btn outline sm" type="button" data-browser-go="https://www.google.com">Google</button>
+      ${btns}
+    </div>`;
   }
 
   function browserTabHtml() {
@@ -2482,16 +3833,17 @@
     if (!/^https?:\/\//i.test(url)) {
       return `<div class="browser-wrap">
         <form class="browser-bar" id="browserForm" autocomplete="off">
-          <input id="browserUrl" class="input browser-url" placeholder="Type a link, for example https://example.com" value="${esc(url)}" spellcheck="false" autocomplete="off" aria-label="Link">
-          <button class="btn primary sm" type="submit">Open</button>
+          <input id="browserUrl" class="input browser-url" placeholder="Search Google, URL, or port (e.g. :5173)" value="${esc(url)}" spellcheck="false" autocomplete="off" aria-label="Search or link">
+          <button class="btn primary sm" type="submit">Go</button>
         </form>
-        ${panelEmptyHtml(ICONS.browser, "Browser", "Type a link to open a page inside FusionRelay. Some sites block embedding. For those, use the open-in-new-tab button.")}
+        ${livePortsBarHtml()}
+        ${panelEmptyHtml(ICONS.browser, "Browser (Google)", "Search Google, paste any website URL, or click a live port above to preview a running dev server inside FusionRelay.")}
       </div>`;
     }
     return `<div class="browser-wrap">
       <form class="browser-bar" id="browserForm" autocomplete="off">
-        <input id="browserUrl" class="input browser-url" placeholder="https://example.com" value="${esc(url)}" spellcheck="false" autocomplete="off" aria-label="Link">
-        <button class="btn primary sm" type="submit">Open</button>
+        <input id="browserUrl" class="input browser-url" placeholder="Search Google, URL, or :port" value="${esc(url)}" spellcheck="false" autocomplete="off" aria-label="Search or link">
+        <button class="btn primary sm" type="submit">Go</button>
         <button class="icon-btn" id="browserReloadBtn" type="button" title="Reload the page" aria-label="Reload the page">${ICONS.refresh}</button>
         <a class="icon-btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Open in a new browser tab" aria-label="Open in a new browser tab">${ICONS.ext}</a>
       </form>
@@ -2583,7 +3935,193 @@
     </div>`;
   }
 
-  /** Main right-panel renderer: one tab bar, four tools. */
+  /* ----- Background tasks (p-queue agent) ----- */
+
+  function scheduleTaskPoll() {
+    if (S.tasks.timer) clearTimeout(S.tasks.timer);
+    S.tasks.timer = null;
+    if (!S.panelOpen || S.panelTab !== "tasks") return;
+    const active = S.tasks.items.some((t) => t.status === "queued" || t.status === "running");
+    if (active) {
+      S.tasks.timer = setTimeout(() => loadTasks(true), 1400);
+    }
+  }
+
+  async function loadTasks(quiet = false) {
+    if (!quiet) S.tasks.loading = true;
+    try {
+      const data = await api("/api/tasks");
+      S.tasks.items = data.tasks || [];
+      S.tasks.stats = data.stats || null;
+    } catch {}
+    S.tasks.loading = false;
+    if (S.panelOpen && S.panelTab === "tasks") {
+      renderPanel();
+      scheduleTaskPoll();
+    }
+  }
+
+  async function createBackgroundTask(prompt, webSearch = false) {
+    const clean = String(prompt || "").trim();
+    if (!clean) return;
+    try {
+      const data = await api("/api/tasks", {
+        method: "POST",
+        body: { prompt: clean, model: S.model || "auto", mode: S.agent || "agent", webSearch: !!webSearch },
+      });
+      S.tasks.items = data.tasks || [];
+      S.tasks.stats = data.stats || null;
+      toast("Task queued");
+      if (S.panelOpen && S.panelTab === "tasks") {
+        renderPanel();
+        scheduleTaskPoll();
+      }
+    } catch (e) {
+      toast(e.message || "Could not create task.", "err");
+    }
+  }
+
+  async function taskAction(id, action) {
+    try {
+      const data =
+        action === "delete"
+          ? await api(`/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" })
+          : await api(`/api/tasks/${encodeURIComponent(id)}/${action}`, { method: "POST" });
+      S.tasks.items = data.tasks || [];
+      S.tasks.stats = data.stats || null;
+      renderPanel();
+      scheduleTaskPoll();
+    } catch (e) {
+      toast(e.message || "Task action failed.", "err");
+    }
+  }
+
+  async function toggleTasksQueue() {
+    const paused = !!S.tasks.stats?.paused;
+    try {
+      const data = await api(`/api/tasks/${paused ? "resume" : "pause"}`, { method: "POST" });
+      S.tasks.items = data.tasks || [];
+      S.tasks.stats = data.stats || null;
+      renderPanel();
+      scheduleTaskPoll();
+    } catch {}
+  }
+
+  function tasksTabHtml() {
+    const st = S.tasks.stats || {};
+    const items = S.tasks.items || [];
+    const listHtml = items.length
+      ? items
+          .map((t) => {
+            const open = S.tasks.openResult.has(t.id);
+            const active = t.status === "queued" || t.status === "running";
+            const meta = [t.status, t.ms ? fmtSecs(t.ms) : "", t.resolvedModel ? shortModelName(t.resolvedModel) : ""].filter(Boolean).join(" · ");
+            const actBtns = [
+              active ? `<button class="icon-act" type="button" data-task-act="cancel" data-task-id="${esc(t.id)}" title="Cancel" aria-label="Cancel">${ICONS.stop}</button>` : "",
+              t.status === "failed" || t.status === "cancelled" ? `<button class="icon-act" type="button" data-task-act="retry" data-task-id="${esc(t.id)}" title="Retry" aria-label="Retry">${ICONS.refresh}</button>` : "",
+              `<button class="icon-act" type="button" data-task-act="delete" data-task-id="${esc(t.id)}" title="Delete" aria-label="Delete">${ICONS.trash}</button>`,
+            ].join("");
+            const resultBlock =
+              t.status === "done" && t.result
+                ? `<details class="task-res"${open ? " open" : ""} data-task-res="${esc(t.id)}"><summary><span>Result</span><span class="fold-caret" aria-hidden="true">^</span></summary><div class="md task-res-md">${mdToHtml(t.result)}</div></details>`
+                : t.error
+                  ? `<div class="task-err">${esc(t.error)}</div>`
+                  : "";
+            return `<div class="task-item st-${esc(t.status)}">
+              <div class="task-head">
+                <span class="task-dot"></span>
+                <span class="task-title" title="${esc(t.prompt)}">${esc(t.title)}</span>
+                <span class="task-acts">${actBtns}</span>
+              </div>
+              <div class="task-meta">${esc(meta)}</div>
+              ${resultBlock}
+            </div>`;
+          })
+          .join("")
+      : `<div class="panel-empty">${panelEmptyHtml(ICONS.tasks, "Background tasks", "Queue prompts to run autonomously in the background.")}</div>`;
+    const portsHtml = (S.ports || []).length
+      ? `<div class="task-ports"><span class="tiny muted">Running servers:</span>${S.ports.map((p) => `<button class="port-chip" type="button" data-browser-go="${esc(p.url)}" title="Open ${esc(p.url)} in Browser"><span class="port-dot"></span>:${esc(p.port)}${p.port === 3000 ? " app" : ""}</button>`).join("")}</div>`
+      : "";
+    return `<div class="tasks-wrap">
+      <form id="taskForm" class="task-form">
+        <input id="taskInput" class="input" type="text" placeholder="Run a task in background…" autocomplete="off">
+        <label class="chk task-web" title="Enable web search"><input id="taskWebChk" type="checkbox"><span>Web</span></label>
+        <button class="btn primary sm" type="submit">Run</button>
+      </form>
+      ${portsHtml}
+      <div class="task-bar">
+        <span class="tiny muted">${st.running || 0} running · ${st.queued || 0} queued · ${st.done || 0} done</span>
+        <button class="icon-act" type="button" id="taskPauseBtn" title="${st.paused ? "Resume queue" : "Pause queue"}" aria-label="${st.paused ? "Resume" : "Pause"}">${st.paused ? ICONS.play : ICONS.pause}</button>
+      </div>
+      <div class="task-list">${listHtml}</div>
+    </div>`;
+  }
+
+  /* ----- Cross-chat Memory (MiniSearch + SQLite) ----- */
+
+  async function loadMemory(qStr = "") {
+    try {
+      const qs = qStr ? `?q=${encodeURIComponent(qStr)}` : "";
+      const data = await api(`/api/memory${qs}`);
+      S.memory.items = data.items || [];
+      S.memory.stats = data.stats || { total: 0, facts: 0, turns: 0 };
+      S.memory.bloodBrowser = !!data.bloodBrowser;
+      S.memory.query = qStr;
+      if (S.panelOpen && S.panelTab === "memory") renderPanel();
+    } catch {}
+  }
+
+  async function addMemoryItem(content) {
+    const text = String(content || "").trim();
+    if (!text) return;
+    try {
+      await api("/api/memory", { method: "POST", body: { content: text, kind: "pinned" } });
+      await loadMemory(S.memory.query);
+      toast("Saved to memory.", "ok");
+    } catch (e) {
+      toast(e.message, "err");
+    }
+  }
+
+  async function deleteMemoryItem(id) {
+    try {
+      await api(`/api/memory/${encodeURIComponent(id)}`, { method: "DELETE" });
+      await loadMemory(S.memory.query);
+    } catch (e) {
+      toast(e.message, "err");
+    }
+  }
+
+  function memoryTabHtml() {
+    const st = S.memory.stats || {};
+    const items = S.memory.items || [];
+    const listHtml = items.length
+      ? items
+          .map(
+            (m) => `<div class="mem-item">
+              <div class="mem-head">
+                <span class="mem-kind">${esc(m.kind)}</span>
+                <button class="icon-act" type="button" data-mem-del="${esc(m.id)}" title="Delete" aria-label="Delete">${ICONS.trash}</button>
+              </div>
+              <div class="mem-text">${esc(m.content)}</div>
+            </div>`,
+          )
+          .join("")
+      : `<div class="panel-empty">${panelEmptyHtml(ICONS.brain, "Cross-chat memory", "Facts and summaries from your chats are indexed here automatically.")}</div>`;
+    return `<div class="tasks-wrap">
+      <form id="memForm" class="task-form">
+        <input id="memInput" class="input" type="text" placeholder="Add a fact to remember…" autocomplete="off">
+        <button class="btn primary sm" type="submit">Save</button>
+      </form>
+      <div class="task-bar">
+        <span class="tiny muted">${st.facts || 0} facts · ${st.turns || 0} turns · Orama${S.memory.bloodBrowser ? " · Blood Browser" : ""}</span>
+        ${st.total ? `<button class="link-btn tiny" type="button" id="memClearBtn">Clear</button>` : ""}
+      </div>
+      <div class="task-list">${listHtml}</div>
+    </div>`;
+  }
+
+  /** Main right-panel renderer: one tab bar, six tools. */
   function renderPanel() {
     const panel = $("#canvasPanel");
     if (!panel) return;
@@ -2592,14 +4130,23 @@
       applyCanvasLayout();
       return;
     }
-    const tab = PANEL_TABS.some((t) => t.id === S.panelTab) ? S.panelTab : "terminal";
+    const tab = PANEL_TABS.some((t) => t.id === S.panelTab) ? S.panelTab : "tasks";
     S.panelTab = tab;
     if (tab === "preview") {
       renderPreviewPanel();
       panel.insertAdjacentHTML("afterbegin", panelBarHtml());
       return;
     }
-    const body = tab === "terminal" ? terminalTabHtml() : tab === "browser" ? browserTabHtml() : filesTabHtml();
+    const body =
+      tab === "tasks"
+        ? tasksTabHtml()
+        : tab === "memory"
+          ? memoryTabHtml()
+          : tab === "terminal"
+            ? terminalTabHtml()
+            : tab === "browser"
+              ? browserTabHtml()
+              : filesTabHtml();
     panel.innerHTML = panelBarHtml() + body;
     applyCanvasLayout();
     if (tab === "terminal") {
@@ -2628,7 +4175,7 @@
     const tabs = att.list.length > 1 ? att.list.map((a, i) => `<button type="button" class="art-tab ${i === idx ? "active" : ""}" data-canvas-art="${i}" title="${esc(a.title || a.fileName)}">${esc(a.fileName)}</button>`).join("") : "";
     let body = "";
     if (mode === "code") {
-      body = `<pre class="canvas-code"><div class="code-head"><span>${esc(art.lang || "text")}</span><button class="code-copy" type="button">Copy</button></div><code>${esc(art.code)}</code></pre>`;
+      body = `<pre class="canvas-code"><div class="code-head"><span>${esc(art.lang || "text")}</span><button class="code-copy" type="button">Copy</button></div><code>${highlightCode(art.code, art.lang || "text")}</code></pre>`;
     } else if (kind === "html" || kind === "svg") {
       body = `<iframe class="canvas-frame" title="${esc(art.title || art.fileName)}" sandbox="${SANDBOX_DOC}" srcdoc="${esc(buildPreviewDoc(art))}"></iframe>`;
     } else if (kind === "image") {
@@ -2652,13 +4199,29 @@
       ? `<div class="seg small"><button type="button" class="${mode === "preview" ? "active" : ""}" data-canvas-mode="preview">Preview</button><button type="button" class="${mode === "code" ? "active" : ""}" data-canvas-mode="code">Code</button></div>`
       : "";
     const copyLabel = hasCode ? "Copy code" : canOpenTab ? "Copy link" : "Copy text";
+    const canUndo = S.canvasCursor > 0;
+    const canRedo = S.canvasCursor >= 0 && S.canvasCursor < S.canvasHistory.length - 1;
+    const historyControls = S.canvasHistory.length > 1
+      ? `<div class="canvas-history-controls" title="Canvas version history">
+          <button class="icon-btn" type="button" data-canvas-undo title="Undo / Previous version" aria-label="Undo" ${canUndo ? "" : "disabled"}>${ICONS.undo}</button>
+          <span class="canvas-version-chip">v${S.canvasCursor + 1}/${S.canvasHistory.length}</span>
+          <button class="icon-btn" type="button" data-canvas-redo title="Redo / Next version" aria-label="Redo" ${canRedo ? "" : "disabled"}>${ICONS.redo}</button>
+        </div>`
+      : "";
+    const portLabel = location.port || (location.protocol === "https:" ? "443" : "3000");
+    const livePortBadge = (kind === "html" || kind === "svg")
+      ? `<a class="live-port-chip" href="/api/preview/live" target="fusionrelay_live_preview" title="Open live preview tab running on port ${portLabel}"><i class="dot"></i><span>Running on :${portLabel}</span>${ICONS.ext}</a>`
+      : "";
     panel.innerHTML = `<div class="canvas-head">
         <div class="canvas-title">
           <span class="artifact-ico">${esc(iconFor(art))}</span>
           <div class="canvas-title-text"><b>${esc(art.title || art.fileName)}</b><span>${esc(art.fileName)} · ${esc(kindLabel(art))}${art.bytes != null ? " · " + fmtBytes(art.bytes) : ""}</span></div>
         </div>
         <div class="canvas-tools">
+          ${historyControls}
+          ${livePortBadge}
           ${toolMode}
+          <button class="icon-btn" type="button" data-canvas-store title="Store in Storage" aria-label="Store in Storage">${ICONS.bookmark}</button>
           ${canOpenTab ? `<a class="icon-btn" href="${esc(art.url)}" target="_blank" rel="noopener noreferrer" title="Open in new tab" aria-label="Open in new tab">${ICONS.ext}</a>` : ""}
           <button class="icon-btn" type="button" data-canvas-copy title="${copyLabel}" aria-label="${copyLabel}">${ICONS.copy}</button>
           <button class="icon-btn" type="button" data-canvas-close title="Close preview (Esc)" aria-label="Close preview">${ICONS.x}</button>
@@ -2672,8 +4235,18 @@
 
   /* ============================ Chat streaming ============================ */
 
+  const SEND_ICON_SVG = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>`;
+  const STOP_ICON_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>`;
+
   function setComposerBusy(busy) {
-    $("#sendBtn").disabled = busy;
+    const btn = $("#sendBtn");
+    if (!btn) return;
+    const isBusy = !!busy;
+    btn.disabled = false;
+    btn.classList.toggle("stop", isBusy);
+    btn.title = isBusy ? "Stop generating (Esc)" : "Send (Enter)";
+    btn.setAttribute("aria-label", isBusy ? "Stop generating" : "Send");
+    btn.innerHTML = isBusy ? STOP_ICON_SVG : SEND_ICON_SVG;
   }
 
   function handleChatEvent(m, ev) {
@@ -2694,9 +4267,17 @@
       case "route":
         m.events.route = ev;
         break;
-      case "stage":
+      case "stage": {
         m.events.stage = ev.label || ev.detail || "working…";
+        if (!Array.isArray(m.events.stages)) m.events.stages = [];
+        const baseKey = String(ev.key || ev.label || "stage").replace(/-done$/, "");
+        const isDone = String(ev.key || "").endsWith("-done") || baseKey === "verify";
+        const idx = m.events.stages.findIndex((s) => s.baseKey === baseKey);
+        const entry = { baseKey, key: ev.key || baseKey, label: ev.label || "Working", detail: ev.detail || "", done: isDone };
+        if (idx >= 0) m.events.stages[idx] = entry;
+        else m.events.stages.push(entry);
         break;
+      }
       case "web-plan":
         m.events.webPlan = { queries: ev.queries || [], reason: ev.reason || "", by: ev.by || "", source: ev.source || "" };
         break;
@@ -2722,6 +4303,34 @@
         m.events.drafts[ev.index] = { ...cur, status: ev.ok ? "ok" : ev.aborted ? "aborted" : "failed", content: ev.content || cur.content || "", ms: ev.ms || 0, error: ev.error || "" };
         break;
       }
+      case "memory":
+        m.events.memory = { count: ev.count || 0, items: ev.items || [] };
+        break;
+      case "skills":
+        m.events.skills = ev.items || [];
+        break;
+      case "critique":
+        m.events.critique = ev;
+        break;
+      case "tool": {
+        if (!Array.isArray(m.events.tools)) m.events.tools = [];
+        if (ev.phase === "start") {
+          m.events.tools.push({ tool: ev.tool, reason: ev.reason || "", phase: "start" });
+        } else {
+          const idx = m.events.tools.findIndex((t) => t.tool === ev.tool && t.phase === "start");
+          const item = { tool: ev.tool, ok: ev.ok, summary: ev.summary || "", output: ev.output || "", phase: "done" };
+          if (idx >= 0) m.events.tools[idx] = item;
+          else m.events.tools.push(item);
+        }
+        break;
+      }
+      case "permission-request":
+        m.pendingApproval = { id: ev.id, tool: ev.tool, args: ev.args || {}, reason: ev.reason || "" };
+        m.events.pendingApproval = m.pendingApproval;
+        break;
+      case "options":
+        m.events.options = { question: ev.question || "", multi: !!ev.multi, options: ev.options || [], mediaIntent: ev.mediaIntent || "" };
+        break;
       case "judge-selected":
         m.events.judge = ev;
         break;
@@ -2735,6 +4344,10 @@
         m.content += ev.text || "";
         updateAssistantDom(m);
         return;
+      case "replace":
+        m.content = String(ev.text || "");
+        updateAssistantDom(m);
+        return;
       case "done":
         m.meta = ev.meta || null;
         if (ev.content != null) m.content = ev.content;
@@ -2746,6 +4359,8 @@
         }
         if (ev.meta?.auto?.taskInfo) m.events.taskInfo = ev.meta.auto.taskInfo;
         if (ev.meta?.auto) m.events.task = ev.meta.auto.task;
+        if (ev.meta?.skills && !m.events.skills?.length) m.events.skills = ev.meta.skills;
+        if (ev.meta?.options) m.events.options = ev.meta.options;
         break;
       case "error":
         m.error = ev.message || "Chat failed.";
@@ -2757,8 +4372,9 @@
     updateAssistantDom(m);
   }
 
-  async function sendChat(text) {
-    if (S.busy) return;
+  async function sendChat(text, optsOverride = null) {
+    // Allow parallel runs across different chats — only block if THIS exact active chat is already streaming.
+    if (isActiveChatBusy()) return;
     let content = String(text ?? $("#chatInput").value).trim();
     // Handle /skill command
     if (content.startsWith("/skill")) {
@@ -2791,13 +4407,28 @@
       return;
     }
     content = content.trim();
-    if (!content) return;
+    const pendingAtts = Array.isArray(S.attachments) ? S.attachments.slice() : [];
+    if (!content && !pendingAtts.length) return;
     if (!S.state) {
       toast("The server is not reachable yet.", "err");
       return;
     }
-    const userMsg = { id: uid("m"), role: "user", content };
-    S.messages.push(userMsg);
+
+    const sendModel = S.model;
+    const sendStyle = S.style;
+    const sendMode = S.agent;
+    const sendPermission = S.permission;
+    const sendWebSearch = S.webSearch === true;
+    const sendProjectId = S.pendingProjectId;
+    const activeMediaMode = S.mediaMode || "";
+    S.mediaMode = "";
+
+    // Capture this run's own messages array so switching chats never mixes streams!
+    const messagesRef = S.messages;
+    const userMsg = { id: uid("m"), role: "user", content, ...(pendingAtts.length ? { attachments: pendingAtts } : {}) };
+    messagesRef.push(userMsg);
+    S.attachments = [];
+    renderComposerAttachments();
     const assistant = {
       id: uid("m"),
       role: "assistant",
@@ -2811,21 +4442,62 @@
       usage: null,
       events: { drafts: [], route: null, decision: null, judge: null, task: null, taskInfo: null, plan: null, stage: "", draftTotal: 0 },
     };
-    S.messages.push(assistant);
+    messagesRef.push(assistant);
 
     // Build the API history from finished turns (including the new user message).
-    const history = S.messages
+    const history = messagesRef
       .filter((m) => m.role === "user" || (m.role === "assistant" && !m.streaming && !m.error && m.content && m.meta))
-      .map((m) => ({ role: m.role, content: m.content }));
-    assistant.promptTokens = estimateTokens(history.map((h) => h.content).join("\n"));
+      .map((m) => ({ role: m.role, content: m.role === "user" ? buildApiContentForMessage(m) : m.content }));
+    assistant.promptTokens = estimateTokens(
+      history.map((h) => (typeof h.content === "string" ? h.content : h.content.map((p) => (p.type === "text" ? p.text : "")).join(" "))).join("\n"),
+    );
+
+    const ac = new AbortController();
+    let runKey = S.chatId || `__new__${uid("r")}`;
+    const run = {
+      key: runKey,
+      chatId: S.chatId || "",
+      abort: ac,
+      abortedByUser: false,
+      userMsg,
+      assistant,
+      messagesRef,
+      model: sendModel,
+      style: sendStyle,
+      projectId: sendProjectId,
+    };
+    S.runs.set(runKey, run);
+    if (!S.chatId) S.viewKey = runKey;
 
     $("#chatInput").value = "";
     autoGrow();
-    S.busy = true;
+    S.busy = S.runs.size > 0;
     setComposerBusy(true);
+    renderSidebar();
     renderChatThread();
     scrollChat(true);
-    await ensureChat(content).catch(() => {});
+
+    // Create chat on server if new, and promote run key cleanly even if the user switched away.
+    const startedTitle = content || pendingAtts[0]?.name || "Attachment";
+    if (!run.chatId) {
+      const wasViewingThis = S.viewKey === runKey && !S.chatId;
+      try {
+        const createdId = await ensureChat(startedTitle, { forceNew: true, silent: !wasViewingThis, model: sendModel, style: sendStyle, projectId: sendProjectId });
+        S.runs.delete(runKey);
+        runKey = createdId;
+        run.key = createdId;
+        run.chatId = createdId;
+        S.runs.set(createdId, run);
+        if (wasViewingThis && S.messages === messagesRef) {
+          S.chatId = createdId;
+          S.viewKey = createdId;
+          S.pendingProjectId = null;
+          savePrefs();
+        }
+        renderSidebar();
+      } catch {}
+    }
+
     const liveTick = setInterval(() => {
       const el = document.getElementById("msg-" + assistant.id);
       if (!el) return;
@@ -2834,14 +4506,23 @@
       const k = el.querySelector("[data-live-tokens]");
       if (k) k.textContent = assistant.content ? `· ~${fmtTokens(estimateTokens(assistant.content))} tokens` : "";
     }, 250);
+    run.liveTick = liveTick;
 
-    const ac = new AbortController();
-    S.streamAbort = ac;
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: history, model: S.model, style: S.style, webSearch: S.webSearch === true }),
+        body: JSON.stringify({
+          chatId: run.chatId || "",
+          messages: history,
+          model: sendModel,
+          style: sendStyle,
+          mode: sendMode,
+          permission: sendPermission,
+          webSearch: sendWebSearch,
+          mediaMode: activeMediaMode || optsOverride?.mediaMode || "",
+          confirmMedia: !!optsOverride?.confirmMedia,
+        }),
         signal: ac.signal,
       });
       if (!res.ok) {
@@ -2859,20 +4540,34 @@
     } catch (e) {
       assistant.streaming = false;
       if (e?.name === "AbortError") {
-        if (!assistant.content) assistant.error = "Request stopped.";
+        if (!assistant.content) assistant.error = "Stopped.";
       } else {
         assistant.error = e?.message || "Chat failed.";
       }
     } finally {
       clearInterval(liveTick);
-      S.busy = false;
-      S.streamAbort = null;
+      S.runs.delete(run.key);
+      if (run.chatId) S.runs.delete(run.chatId);
+      S.busy = S.runs.size > 0;
       assistant.streaming = false;
       if (!assistant.endedAt) assistant.endedAt = Date.now();
-      setComposerBusy(false);
-      renderChatThread();
-      await persistCurrentChat({ userText: content });
-      scrollChat();
+      const viewingThis = (run.chatId && S.chatId === run.chatId) || S.messages === messagesRef;
+      if (viewingThis) {
+        setComposerBusy(isActiveChatBusy());
+        renderChatThread();
+        if (!assistant.error && assistant.content) {
+          const finishedArts = extractArtifacts(assistant);
+          const htmlIdx = finishedArts.list.findIndex((a) => a.kind === "html" || a.kind === "svg");
+          if (htmlIdx >= 0) {
+            openCanvas(assistant.id, htmlIdx);
+          }
+        }
+        scrollChat();
+      } else {
+        renderSidebar();
+        if (!run.abortedByUser) toast(assistant.error ? `Background chat failed: ${assistant.error}` : "Background chat finished.", assistant.error ? "err" : "ok");
+      }
+      await persistChat(run.chatId, messagesRef, { userText: startedTitle, model: sendModel, style: sendStyle, projectId: sendProjectId });
       refreshState({ quiet: true });
     }
   }
@@ -2889,6 +4584,7 @@
     renderTabs();
     renderChatTopbar();
     if (S.leftSection === "media") renderMedia();
+    if (S.leftSection === "connectors") renderConnectors();
   }
 
   async function refreshState({ quiet = true } = {}) {
@@ -2907,7 +4603,7 @@
       const pill = $("#gatewayPill");
       if (pill) {
         pill.classList.add("off");
-        pill.innerHTML = `<i class="dot"></i>Gateway offline`;
+        pill.innerHTML = `<i class="dot"></i><span>Offline</span>`;
       }
     }
   }
@@ -2972,6 +4668,10 @@
         <label class="field"><span>Label <span class="muted">(optional)</span></span>
           <input id="apName" class="input" placeholder="${esc(isCustom ? "My local server" : preset?.name || "optional")}" autocomplete="off">
         </label>
+        ${!isCustom && preset?.needsAccountId ? `<label class="field"><span>Account ID</span>
+          <input id="apAccountId" class="input" placeholder="${esc(preset.accountIdHint || "32-char Cloudflare Account ID")}" autocomplete="off" spellcheck="false">
+          <span class="help">Found in your Cloudflare dashboard URL (<span class="mono">dash.cloudflare.com/&lt;account_id&gt;/...</span>) or on the Workers AI page.</span>
+        </label>` : ""}
         <div class="grid2">
           <label class="field"><span>Base URL</span>
             <input id="apBase" class="input" value="${esc(baseVal)}" placeholder="https://…/v1" autocomplete="off" ${isCustom ? "" : "readonly"}>
@@ -3030,9 +4730,11 @@
     const name = $("#apName")?.value.trim() || "";
     const baseUrl = $("#apBase")?.value.trim() || "";
     const imageBaseUrl = $("#apImageBase")?.value.trim() || "";
+    const accountId = $("#apAccountId")?.value.trim() || "";
     const keys = $("#apKeys")?.value || "";
     const models = $("#apModels")?.value || "";
     const payload = { type, baseUrl, imageBaseUrl, keys };
+    if (accountId) payload.accountId = accountId;
     if (name) payload.name = name;
     if (models.trim()) payload.models = models;
     ADD_STATE.error = "";
@@ -3104,6 +4806,7 @@
       lastHtml = `<div class="notice err">Chat is blocked: ${esc(p.chatBlocked.reason || "the provider refused chat")}</div>`;
     }
     const body = `${noticeHtml()}${lastHtml}
+      ${p.type === "cloudflare" ? `<label class="field"><span>Cloudflare Account ID</span><input id="epAccountId" class="input mono" value="${esc(p.accountId || "")}" placeholder="32-char Account ID (dash.cloudflare.com URL)" autocomplete="off" spellcheck="false"><span class="help">Updates Base URL automatically. Pasting <span class="mono">ACCOUNT_ID:TOKEN</span> in the key box also works.</span></label>` : ""}
       <div class="grid2">
         <label class="field"><span>Label</span><input id="epName" class="input" value="${esc(p.name)}"></label>
         <label class="field"><span>Base URL</span><input id="epBase" class="input" value="${esc(p.baseUrl)}" ${p.isDemo ? "disabled" : ""}></label>
@@ -3160,6 +4863,7 @@
           <label class="chk" title="Chat"><input type="checkbox" data-act="model-flag" data-key="${esc(m.key)}" data-field="chat" ${m.chat ? "checked" : ""}> chat</label>
           <label class="chk" title="Image"><input type="checkbox" data-act="model-flag" data-key="${esc(m.key)}" data-field="image" ${m.image ? "checked" : ""}> image</label>
           <label class="chk" title="Reasoning model"><input type="checkbox" data-act="model-flag" data-key="${esc(m.key)}" data-field="reasoning" ${m.reasoning ? "checked" : ""}> think</label>
+          <label class="chk" title="Never use this model"><input type="checkbox" data-act="model-flag" data-key="${esc(m.key)}" data-field="neverUse" ${m.neverUse ? "checked" : ""}> never-use</label>
           <label class="switch" title="Enable or disable this model"><input type="checkbox" data-act="model-flag" data-key="${esc(m.key)}" data-field="enabled" ${m.enabled ? "checked" : ""}><span class="slider"></span></label>
           <button class="icon-btn" type="button" data-act="model-remove" data-key="${esc(m.key)}" title="Remove model" aria-label="Remove model">${ICONS.x}</button>
         </div>`,
@@ -3214,6 +4918,7 @@
           <label class="chk"><input type="checkbox" data-act="model-flag" data-key="${esc(m.key)}" data-field="chat" ${m.chat ? "checked" : ""}> Chat</label>
           <label class="chk"><input type="checkbox" data-act="model-flag" data-key="${esc(m.key)}" data-field="image" ${m.image ? "checked" : ""}> Image</label>
           <label class="chk"><input type="checkbox" data-act="model-flag" data-key="${esc(m.key)}" data-field="reasoning" ${m.reasoning ? "checked" : ""}> Thinking model</label>
+          <label class="chk"><input type="checkbox" data-act="model-flag" data-key="${esc(m.key)}" data-field="neverUse" ${m.neverUse || r.neverUse ? "checked" : ""}> Never use</label>
         </div>
         <div class="grid2">
           <label class="field"><span>Quality (0–1)</span><input id="mdQuality" class="input" type="number" min="0" max="1" step="0.01" value="${esc(m.quality ?? 0.74)}"></label>
@@ -3292,15 +4997,31 @@
     const st = S.state;
     if (!st) return;
     const f = st.settings.fusion || {};
+    const slots = f.slots || { code: [], think: [], chat: [] };
     const chats = st.models.filter((m) => m.chat && m.enabled && m.providerEnabled).sort((a, b) => modelMark(b, "long") - modelMark(a, "long"));
     const chosen = new Set(f.panel || []);
     const jm = f.judgeModelId || "";
+    const slotSection = (slotId, title, hint) => {
+      const sel = new Set(slots[slotId] || []);
+      return `<details class="fusion-slot-fold"${sel.size ? " open" : ""}>
+        <summary><span>${esc(title)}</span><span class="tiny muted">${sel.size ? `${sel.size} selected` : hint}</span></summary>
+        <div class="list-box" style="max-height:140px;overflow:auto">${chats
+          .map(
+            (m) => `<label class="list-row" style="cursor:pointer">
+              <input type="checkbox" class="fusion-slot-chk" data-slot="${slotId}" value="${esc(m.key)}" ${sel.has(m.key) ? "checked" : ""}>
+              <span class="grow mono">${esc(m.remoteId)}</span>
+              <span class="chip">${esc(m.providerName)}</span>
+            </label>`,
+          )
+          .join("") || `<div class="list-row"><span class="muted">No enabled chat models.</span></div>`}</div>
+      </details>`;
+    };
     openDialog({
-      title: "Fusion mode",
-      desc: "Explicit Fusion: the selected panel models draft in parallel, then the judge merges one answer. (Auto mode picks the panel per task; use this if you want a fixed panel.)",
+      title: "Fusion mode (manual 2–5 models)",
+      desc: "Assign 2 to 5 models per task (Coding, Thinking, Chat). Decision mode automatically handles simple 2-second lookups on one fast model and only goes parallel when tasks are complex.",
       body: `${noticeHtml()}
-        <div class="field"><span>Panel models <span class="muted">(draft in parallel)</span></span></div>
-        <div class="list-box" style="max-height:230px;overflow:auto">${chats
+        <div class="field"><span>Default panel <span class="muted">(2–5 models, used when a task slot is empty)</span></span></div>
+        <div class="list-box" style="max-height:165px;overflow:auto">${chats
           .map(
             (m) => `<label class="list-row" style="cursor:pointer">
               <input type="checkbox" class="fusion-panel-chk" value="${esc(m.key)}" ${chosen.has(m.key) ? "checked" : ""}>
@@ -3310,9 +5031,14 @@
             </label>`,
           )
           .join("") || `<div class="list-row"><span class="muted">No enabled chat models.</span></div>`}</div>
+        <div class="fusion-slots">
+          ${slotSection("code", "Coding panel", "optional · 2–5 models")}
+          ${slotSection("think", "Thinking / Reasoning panel", "optional · 2–5 models")}
+          ${slotSection("chat", "Chat / General panel", "optional · 2–5 models")}
+        </div>
         <div class="grid2">
-          <label class="field"><span>Panel size (k)</span><select id="fusionK" class="select">${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${n === (f.k || 3) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-          <label class="field"><span>Quorum <span class="muted">(0 = wait for all)</span></span><select id="fusionQuorum" class="select">${[0, 1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${n === (f.quorum || 0) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+          <label class="field"><span>Default panel size (k)</span><select id="fusionK" class="select">${[2, 3, 4, 5].map((n) => `<option value="${n}" ${n === (f.k || 3) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+          <label class="field"><span>Quorum <span class="muted">(0 = wait for all)</span></span><select id="fusionQuorum" class="select">${[0, 1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === (f.quorum || 0) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         </div>
         <label class="field"><span>Judge model</span>
           <select id="fusionJudge" class="select"><option value="">Auto — best LONG model${decisionModelKey() ? ` (${esc(shortModelName(findModel(decisionModelKey())?.remoteId || ""))})` : ""}</option>${chats.map((m) => `<option value="${esc(m.key)}" ${m.key === jm ? "selected" : ""}>${esc(m.remoteId)} · ${esc(m.providerName)}</option>`).join("")}</select>
@@ -3724,21 +5450,124 @@
     });
     $("#refreshMediaBtn").addEventListener("click", loadMedia);
     $("#pageMedia").addEventListener("click", async (e) => {
+      const prevBtn = e.target.closest("[data-storage-preview]");
+      if (prevBtn) {
+        const item = (S.mediaGiven || []).find((m) => m.id === prevBtn.dataset.storagePreview);
+        if (item) openStoragePreview(item);
+        return;
+      }
+      const copyBtn = e.target.closest("[data-storage-copy]");
+      if (copyBtn) {
+        const item = (S.mediaGiven || []).find((m) => m.id === copyBtn.dataset.storageCopy);
+        if (item) copyText(item.content || item.prompt || item.url || "", "Copied from Storage");
+        return;
+      }
+      const reuseBtn = e.target.closest("[data-storage-reuse]");
+      if (reuseBtn) {
+        const item = (S.mediaGiven || []).find((m) => m.id === reuseBtn.dataset.storageReuse);
+        if (item) {
+          S.leftSection = "chat";
+          renderLeftNav();
+          renderSidebar();
+          const ta = $("#chatInput");
+          if (ta) {
+            ta.value = item.content || item.prompt || "";
+            autoGrow();
+            ta.focus();
+          }
+        }
+        return;
+      }
+      const chatBtn = e.target.closest("[data-storage-chat]");
+      if (chatBtn) {
+        openChat(chatBtn.dataset.storageChat);
+        return;
+      }
       const del = e.target.closest("[data-media-del]");
       if (!del) return;
-      const [kind, id] = String(del.dataset.mediaDel).split(":");
+      const idxColon = String(del.dataset.mediaDel).indexOf(":");
+      const kind = String(del.dataset.mediaDel).slice(0, idxColon);
+      const id = String(del.dataset.mediaDel).slice(idxColon + 1);
       try {
         if (kind === "img") {
           const data = await api(`/api/images/${encodeURIComponent(id)}`, { method: "DELETE" });
           S.state = data.state;
           rerender();
         } else {
-          await api(`/api/media/${encodeURIComponent(id)}`, { method: "DELETE" });
-          S.mediaGiven = S.mediaGiven.filter((m) => m.id !== id);
+          const data = await api(`/api/storage/${encodeURIComponent(id)}`, { method: "DELETE" });
+          S.mediaGiven = data.given || (S.mediaGiven || []).filter((m) => m.id !== id);
         }
         renderMedia();
+        toast("Removed from Storage.", "ok");
       } catch (err) {
         toast(err.message, "err");
+      }
+    });
+
+    // ---- Connectors (Workspace & 3P) page wiring ----
+    $("#refreshConnectorsBtn")?.addEventListener("click", () => {
+      if (S.connectors.googleToken) {
+        loadDriveFiles();
+        loadGmailMessages();
+      }
+      loadGitHubRepos();
+      toast("Connectors refreshed", "ok");
+    });
+
+    $("#pageConnectors")?.addEventListener("click", (e) => {
+      const gIn = e.target.closest("[data-act='google-signin']");
+      if (gIn) { handleGoogleSignIn(); return; }
+
+      const gOut = e.target.closest("[data-act='google-signout']");
+      if (gOut) { handleGoogleSignOut(); return; }
+
+      const tabBtn = e.target.closest("[data-conn-tab]");
+      if (tabBtn) {
+        const [conn, tab] = String(tabBtn.dataset.connTab).split(":");
+        if (conn && tab && S.connectors.tab[conn]) {
+          S.connectors.tab[conn] = tab;
+          renderConnectors();
+        }
+        return;
+      }
+
+      if (e.target.closest("[data-act='drive-search']")) {
+        const q = $("#driveSearchInput")?.value.trim() || "";
+        S.connectors.driveQuery = q;
+        loadDriveFiles(q);
+        return;
+      }
+
+      if (e.target.closest("[data-act='drive-upload-open']")) {
+        promptUploadDriveFile();
+        return;
+      }
+
+      if (e.target.closest("[data-act='gmail-search']")) {
+        const q = $("#gmailSearchInput")?.value.trim() || "";
+        S.connectors.gmailQuery = q;
+        loadGmailMessages(q);
+        return;
+      }
+
+      if (e.target.closest("[data-act='gmail-compose-open']")) {
+        promptComposeGmailDraft();
+        return;
+      }
+
+      if (e.target.closest("[data-act='github-search']")) {
+        const q = $("#githubSearchInput")?.value.trim() || "";
+        S.connectors.githubQuery = q;
+        loadGitHubRepos(q);
+        return;
+      }
+
+      if (e.target.closest("[data-act='github-token-save']")) {
+        const tok = $("#ghTokenInput")?.value.trim() || "";
+        S.connectors.githubToken = tok;
+        toast(tok ? "GitHub token saved for current session." : "GitHub token cleared.", "ok");
+        loadGitHubRepos();
+        return;
       }
     });
 
@@ -3847,7 +5676,14 @@
       else if (act === "test") testProvider(id, btn);
       else if (act === "delete") {
         const p = findProvider(id);
-        if (p && confirm(`Delete provider "${p.name}"? Its keys and models are removed from FusionRelay.`)) deleteProvider(id);
+        if (p) {
+          openConfirmDialog({
+            title: "Delete provider",
+            desc: `Delete provider "${p.name}"? Its keys and models are removed from FusionRelay.`,
+            confirmLabel: "Delete provider",
+            onConfirm: () => deleteProvider(id),
+          });
+        }
       }
     });
     $("#providerList").addEventListener("change", (e) => {
@@ -3923,11 +5759,19 @@
           const id = open.dataset.skillOpen;
           const sk = (S.state?.skills || []).find((s) => s.id === id);
           if (!sk) return;
-          const cmds = String(sk.content || "").split(/\r?\n/).map((l) => l.trim()).filter((l) => /^\//.test(l));
+          const secs = sk.sections || {};
+          const secHtml = SKILL_SECTION_LABELS
+            .filter(([k]) => Boolean(secs[k]))
+            .map(([k, lbl]) => `<div class="skill-sec-block"><div class="skill-sec-title"><span>${esc(lbl)}</span></div><pre class="skill-sec-body">${esc(secs[k])}</pre></div>`)
+            .join("");
+          const tagsHtml = Array.isArray(sk.tags) && sk.tags.length
+            ? `<div class="skill-sections-pills" style="margin-bottom:10px">${sk.tags.map((t) => `<span class="skill-sec-pill">${esc(t)}</span>`).join("")}</div>`
+            : "";
           openDialog({
+            size: "wide",
             title: sk.displayName || sk.name,
             desc: sk.description || "",
-            body: `<div class="skill-cmds"><b>Commands</b>${cmds.length ? `<ul>${cmds.map((c) => `<li><code>${esc(c)}</code></li>`).join("")}</ul>` : `<p class="muted small">No slash commands listed.</p>`}</div><pre class="skill-content">${esc(sk.content || "")}</pre>`,
+            body: `${tagsHtml}${secHtml ? `<div class="skill-sec-list">${secHtml}</div>` : ""}<details class="work-fold"><summary><span>Raw SKILL.md</span><span class="fold-caret" aria-hidden="true">^</span></summary><pre class="skill-content">${esc(sk.content || "")}</pre></details>`,
             footer: `<button class="btn ghost" type="button" data-dialog-close>Close</button>`,
           });
           return;
@@ -3954,12 +5798,79 @@
     const permSel = $("#permSelect");
     if (agentSel) {
       agentSel.innerHTML = AGENTS.map((a) => `<option value="${esc(a.id)}"${a.id === S.agent ? " selected" : ""}>${esc(a.label)}</option>`).join("");
-      agentSel.addEventListener("change", (e) => { S.agent = e.target.value; savePrefs(); });
+      agentSel.value = S.agent;
+      syncDropdown(agentSel);
+      agentSel.addEventListener("change", (e) => {
+        S.agent = e.target.value;
+        savePrefs();
+        renderChatModeUi();
+      });
     }
     if (permSel) {
       permSel.innerHTML = PERMISSIONS.map((p) => `<option value="${esc(p.id)}"${p.id === S.permission ? " selected" : ""}>${esc(p.label)}</option>`).join("");
-      permSel.addEventListener("change", (e) => { S.permission = e.target.value; savePrefs(); });
+      permSel.value = S.permission;
+      syncDropdown(permSel);
+      permSel.addEventListener("change", (e) => {
+        S.permission = e.target.value;
+        savePrefs();
+        renderChatModeUi();
+      });
     }
+    const imageFileInput = $("#imageFileInput");
+    if (imageFileInput) {
+      imageFileInput.addEventListener("change", async (e) => {
+        const prompt = S.pendingAnalyzePrompt || "";
+        S.pendingAnalyzePrompt = "";
+        await addFilesToComposer(e.target.files, prompt);
+        e.target.value = "";
+      });
+    }
+    const docFileInput = $("#docFileInput");
+    if (docFileInput) {
+      docFileInput.addEventListener("change", async (e) => {
+        const prompt = S.pendingAnalyzePrompt || "";
+        S.pendingAnalyzePrompt = "";
+        await addFilesToComposer(e.target.files, prompt);
+        e.target.value = "";
+      });
+    }
+    const attsBox = $("#composerAttachments");
+    if (attsBox) {
+      attsBox.addEventListener("click", (e) => {
+        if (e.target.closest("[data-media-rm]")) {
+          S.mediaMode = "";
+          renderComposerAttachments();
+          return;
+        }
+        const rm = e.target.closest("[data-att-rm]");
+        if (!rm) return;
+        S.attachments = S.attachments.filter((a) => a.id !== rm.dataset.attRm);
+        renderComposerAttachments();
+      });
+    }
+    const composerForm = $("#chatForm");
+    if (composerForm) {
+      composerForm.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        composerForm.classList.add("drag-over");
+      });
+      composerForm.addEventListener("dragleave", (e) => {
+        if (!composerForm.contains(e.relatedTarget)) composerForm.classList.remove("drag-over");
+      });
+      composerForm.addEventListener("drop", async (e) => {
+        e.preventDefault();
+        composerForm.classList.remove("drag-over");
+        if (e.dataTransfer?.files?.length) await addFilesToComposer(e.dataTransfer.files);
+      });
+    }
+    $("#chatInput")?.addEventListener("paste", async (e) => {
+      const items = Array.from(e.clipboardData?.items || []);
+      const files = items.filter((it) => it.kind === "file").map((it) => it.getAsFile()).filter(Boolean);
+      if (files.length) {
+        e.preventDefault();
+        await addFilesToComposer(files);
+      }
+    });
     $("#togglePanelBtn").addEventListener("click", (e) => {
       e.stopPropagation();
       openPanelMenu(e.currentTarget);
@@ -3980,21 +5891,39 @@
       });
     }
     $("#clearChatBtn").addEventListener("click", async () => {
-      if (S.busy) {
-        toast("Wait for the current answer to finish.", "err");
+      if (isActiveChatBusy()) {
+        stopChatRun();
         return;
       }
-      if (S.messages.length && !window.confirm("Clear all messages in this chat?")) return;
-      S.messages = [];
-      resetChatView();
-      renderPanel();
-      renderChatThread();
-      if (S.chatId) await persistCurrentChat();
+      const doClear = async () => {
+        S.messages = [];
+        S.attachments = [];
+        renderComposerAttachments();
+        resetChatView();
+        renderPanel();
+        renderChatThread();
+        if (S.chatId) await persistCurrentChat();
+      };
+      if (S.messages.length) {
+        openConfirmDialog({
+          title: "Clear chat",
+          desc: "Clear all messages in this chat?",
+          confirmLabel: "Clear chat",
+          onConfirm: doClear,
+        });
+        return;
+      }
+      await doClear();
     });
     const ta = $("#chatInput");
     ta.addEventListener("input", (e) => { autoGrow(); updateSlashMenu(ta); });
     ta.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && S.slashOpen) { closeSlashMenu(); return; }
+      if (e.key === "Escape" && isActiveChatBusy()) {
+        e.preventDefault();
+        stopChatRun();
+        return;
+      }
       if (S.slashOpen && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
         e.preventDefault();
         moveSlashSelection(e.key === "ArrowDown" ? 1 : -1);
@@ -4005,12 +5934,14 @@
       }
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
-        if (!S.busy) sendChat();
+        if (isActiveChatBusy()) stopChatRun();
+        else sendChat();
       }
     });
     $("#chatForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      sendChat();
+      if (isActiveChatBusy()) stopChatRun();
+      else sendChat();
     });
 
     // ---- Chat thread interactions ----
@@ -4018,6 +5949,62 @@
       const promptBtn = e.target.closest("[data-prompt]");
       if (promptBtn) {
         sendChat(promptBtn.dataset.prompt);
+        return;
+      }
+      const optBtn = e.target.closest("[data-opt-pick]");
+      if (optBtn) {
+        const pick = optBtn.dataset.optPick || "";
+        const m = S.messages.find((x) => x.id === optBtn.dataset.optMsg);
+        const mediaIntent = m?.events?.options?.mediaIntent || m?.meta?.mediaAsk || "";
+        if (pick === "Open API settings") {
+          S.leftSection = "api";
+          rerender();
+          return;
+        }
+        if (pick === "Switch to Ask mode and run") {
+          S.permission = "ask";
+          const ps = $("#permSelect");
+          if (ps) ps.value = "ask";
+          syncCustomSelect(ps);
+          sendChat("Proceed using ask mode.");
+          return;
+        }
+        if (/^Yes, generate (image|audio|video)$/i.test(pick)) {
+          const kind = pick.split(" ").pop().toLowerCase();
+          const prevUser = [...S.messages].reverse().find((x) => x.role === "user");
+          sendChat(prevUser?.content || pick, { mediaMode: kind, confirmMedia: true });
+          return;
+        }
+        if (pick === "Answer with text instead") {
+          const prevUser = [...S.messages].reverse().find((x) => x.role === "user");
+          sendChat(`${prevUser?.content || ""} (answer in text only, do not generate ${mediaIntent || "media"})`, { confirmMedia: false });
+          return;
+        }
+        sendChat(pick);
+        return;
+      }
+      const permBtn = e.target.closest("[data-perm-act]");
+      if (permBtn) {
+        const act = permBtn.dataset.permAct;
+        const m = S.messages.find((x) => x.id === permBtn.dataset.permMsg);
+        const perm = m?.pendingApproval || m?.meta?.pendingApproval || m?.events?.pendingApproval;
+        if (!perm || !m) return;
+        perm.resolved = act;
+        renderChatThread();
+        if (act === "deny") {
+          toast("Action cancelled.", "ok");
+          return;
+        }
+        try {
+          const res = await api("/api/agent/tool", {
+            method: "POST",
+            body: { tool: perm.tool, args: perm.args, reason: perm.reason },
+          });
+          toast(res.summary || "Tool executed.", "ok");
+          sendChat(`Tool ${perm.tool} finished (${res.ok ? "ok" : "error"}):\n${String(res.output || "").slice(0, 1200)}\nSummarize the result.`);
+        } catch (err) {
+          toast(err.message || "Tool failed.", "err");
+        }
         return;
       }
       const draftBtn = e.target.closest("[data-draft]");
@@ -4069,11 +6056,41 @@
         sendChat(userText);
         return;
       }
+      const storeCode = e.target.closest(".code-store");
+      if (storeCode && !storeCode.hasAttribute("data-store-art")) {
+        const pre = storeCode.closest("pre");
+        const code = pre?.querySelector("code")?.innerText || "";
+        const lang = pre?.querySelector(".code-head > span")?.textContent?.trim() || "code";
+        const msgEl = storeCode.closest(".msg.assistant");
+        const msgId = msgEl?.id?.replace(/^msg-/, "") || "";
+        await storeStorageItem({ kind: lang === "html" || lang === "svg" ? lang : "code", title: `${lang} snippet`, lang, content: code, msgId }, storeCode);
+        return;
+      }
       const copyCode = e.target.closest(".code-copy");
       if (copyCode) {
         const pre = copyCode.closest("pre");
         const code = pre?.querySelector("code")?.innerText || "";
         copyText(code, "Code copied");
+        return;
+      }
+      const storeArt = e.target.closest("[data-store-art]");
+      if (storeArt) {
+        e.stopPropagation();
+        const m = S.messages.find((x) => x.id === storeArt.dataset.msg);
+        const art = m ? extractArtifacts(m).list[Number(storeArt.dataset.storeArt)] : null;
+        if (art) {
+          await storeStorageItem(
+            {
+              kind: art.kind || "code",
+              title: art.title || art.fileName || "Preview",
+              lang: art.lang || art.kind || "html",
+              content: art.code ?? "",
+              url: art.url || "",
+              msgId: m?.id || "",
+            },
+            storeArt,
+          );
+        }
         return;
       }
       const copyArt = e.target.closest("[data-copy-art]");
@@ -4100,9 +6117,29 @@
         openCanvas(openArt.dataset.msg, Number(openArt.dataset.openArtifact));
       }
     });
+    $("#chatThread").addEventListener(
+      "toggle",
+      (e) => {
+        const d = e.target;
+        if (!(d instanceof HTMLDetailsElement) || !d.dataset.workId) return;
+        if (d.open) S.openWork.add(d.dataset.workId);
+        else S.openWork.delete(d.dataset.workId);
+      },
+      true,
+    );
 
     // ---- Preview panel: drag the left edge to resize (Gemini-style side panel) ----
     wireCanvasResizer();
+    $("#canvasPanel").addEventListener(
+      "toggle",
+      (e) => {
+        const d = e.target;
+        if (!(d instanceof HTMLDetailsElement) || !d.dataset.taskRes) return;
+        if (d.open) S.tasks.openResult.add(d.dataset.taskRes);
+        else S.tasks.openResult.delete(d.dataset.taskRes);
+      },
+      true,
+    );
     $("#canvasPanel").addEventListener("click", (e) => {
       if (e.target.closest("[data-panel-close]")) {
         closePanel();
@@ -4117,6 +6154,14 @@
       if (e.target.closest("[data-canvas-close]")) {
         closePanel();
         renderPanel();
+        return;
+      }
+      if (e.target.closest("[data-canvas-undo]")) {
+        stepCanvasHistory(-1);
+        return;
+      }
+      if (e.target.closest("[data-canvas-redo]")) {
+        stepCanvasHistory(1);
         return;
       }
       if (e.target.closest("#termStopBtn")) {
@@ -4134,6 +6179,15 @@
         if (f) f.src = f.src;
         return;
       }
+      const bGo = e.target.closest("[data-browser-go]");
+      if (bGo) {
+        S.browser.url = bGo.dataset.browserGo || "";
+        S.panelOpen = true;
+        S.panelTab = "browser";
+        applyCanvasLayout();
+        renderPanel();
+        return;
+      }
       const fileDir = e.target.closest("[data-file-dir]");
       if (fileDir) {
         loadFiles(fileDir.dataset.fileDir || "");
@@ -4146,6 +6200,24 @@
       }
       if (e.target.closest("#fileSaveBtn")) {
         saveOpenFile();
+        return;
+      }
+      const taskActBtn = e.target.closest("[data-task-act]");
+      if (taskActBtn) {
+        taskAction(taskActBtn.dataset.taskId, taskActBtn.dataset.taskAct);
+        return;
+      }
+      if (e.target.closest("#taskPauseBtn")) {
+        toggleTasksQueue();
+        return;
+      }
+      const memDel = e.target.closest("[data-mem-del]");
+      if (memDel) {
+        deleteMemoryItem(memDel.dataset.memDel);
+        return;
+      }
+      if (e.target.closest("#memClearBtn")) {
+        api("/api/memory/clear", { method: "POST" }).then(() => loadMemory()).catch(() => {});
         return;
       }
       const modeBtn = e.target.closest("[data-canvas-mode]");
@@ -4161,6 +6233,24 @@
         renderPanel();
         return;
       }
+      const canvasStore = e.target.closest("[data-canvas-store]");
+      if (canvasStore) {
+        const cur = currentCanvasArtifact();
+        if (!cur) return;
+        const { m, art } = cur;
+        storeStorageItem(
+          {
+            kind: art.kind || "code",
+            title: art.title || art.fileName || "Preview",
+            lang: art.lang || art.kind || "html",
+            content: art.code ?? "",
+            url: art.url || "",
+            msgId: m?.id === "__storage__" ? "" : m?.id || "",
+          },
+          canvasStore,
+        );
+        return;
+      }
       const copyBtn = e.target.closest("[data-canvas-copy]");
       if (copyBtn) {
         const cur = currentCanvasArtifact();
@@ -4171,14 +6261,50 @@
         else copyText(art.title || art.fileName || "", "Copied");
         return;
       }
+      const storeCode = e.target.closest(".code-store");
+      if (storeCode) {
+        const code = storeCode.closest("pre")?.querySelector("code")?.innerText || "";
+        const lang = storeCode.closest("pre")?.querySelector(".code-head > span")?.textContent?.trim() || "code";
+        storeStorageItem({ kind: lang === "html" || lang === "svg" ? lang : "code", title: `${lang} snippet`, lang, content: code }, storeCode);
+        return;
+      }
       const copyCode = e.target.closest(".code-copy");
       if (copyCode) {
         const code = copyCode.closest("pre")?.querySelector("code")?.innerText || "";
         copyText(code, "Code copied");
       }
     });
+    $("#canvasPanel").addEventListener(
+      "toggle",
+      (e) => {
+        const d = e.target;
+        if (d.matches?.("details[data-task-res]")) {
+          const id = d.dataset.taskRes;
+          if (d.open) S.tasks.openResult.add(id);
+          else S.tasks.openResult.delete(id);
+        }
+      },
+      true,
+    );
     $("#canvasPanel").addEventListener("submit", (e) => {
       const form = e.target;
+      if (form.id === "taskForm") {
+        e.preventDefault();
+        const inp = $("#taskInput");
+        const web = !!$("#taskWebChk")?.checked;
+        const prompt = inp?.value || "";
+        if (inp) inp.value = "";
+        createBackgroundTask(prompt, web);
+        return;
+      }
+      if (form.id === "memForm") {
+        e.preventDefault();
+        const inp = $("#memInput");
+        const val = inp?.value || "";
+        if (inp) inp.value = "";
+        addMemoryItem(val);
+        return;
+      }
       if (form.id === "termForm") {
         e.preventDefault();
         const inp = $("#termInput");
@@ -4268,6 +6394,18 @@
           .catch((err) => toast(err.message, "err"));
       } else if (t.dataset.act === "model-flag") {
         applyModelFlag(t.dataset.key, t.dataset.field, t.checked);
+      }
+    });
+    $("#modalRoot").addEventListener("input", (e) => {
+      const t = e.target;
+      if (t.id === "apAccountId") {
+        const acct = t.value.trim().replace(/[^a-zA-Z0-9_-]/g, "") || "YOUR_ACCOUNT_ID";
+        const baseEl = $("#apBase");
+        if (baseEl) baseEl.value = `https://api.cloudflare.com/client/v4/accounts/${acct}/ai/v1`;
+      } else if (t.id === "epAccountId") {
+        const acct = t.value.trim().replace(/[^a-zA-Z0-9_-]/g, "") || "YOUR_ACCOUNT_ID";
+        const baseEl = $("#epBase");
+        if (baseEl) baseEl.value = `https://api.cloudflare.com/client/v4/accounts/${acct}/ai/v1`;
       }
     });
     $("#modalRoot").addEventListener("submit", (e) => {
@@ -4504,17 +6642,22 @@
       return;
     }
     if (act === "save-fusion") {
-      const panel = $$(".fusion-panel-chk:checked").map((c) => c.value);
+      const panel = $$(".fusion-panel-chk:checked").map((c) => c.value).slice(0, 5);
+      const slots = { code: [], think: [], chat: [] };
+      $$(".fusion-slot-chk:checked").forEach((c) => {
+        const slot = c.dataset.slot;
+        if (slots[slot] && slots[slot].length < 5) slots[slot].push(c.value);
+      });
       const k = Number($("#fusionK")?.value) || 3;
       const quorum = Number($("#fusionQuorum")?.value) || 0;
       const judgeModelId = $("#fusionJudge")?.value || "";
       await withBtn(btn, async () => {
         try {
-          const data = await api("/api/settings", { method: "PUT", body: { fusion: { panel, k, quorum, judgeModelId } } });
+          const data = await api("/api/settings", { method: "PUT", body: { fusion: { panel, slots, k, quorum, judgeModelId } } });
           S.state = data.state;
           closeDialog();
           rerender();
-          toast("Fusion settings saved.", "ok");
+          toast("Fusion panels saved.", "ok");
         } catch (e) {
           toast(e.message, "err");
         }
@@ -4528,17 +6671,30 @@
       apiDialogRender();
       return;
     }
+    if (act === "confirm-ok") {
+      const fn = S.confirmAction;
+      S.confirmAction = null;
+      closeDialog();
+      if (fn) await fn();
+      return;
+    }
     if (act === "regen-key") {
-      if (!confirm("Regenerate the unified gateway key? The old key stops working immediately.")) return;
-      try {
-        const data = await api("/api/gateway-key/regenerate", { method: "POST" });
-        S.state = data.state;
-        rerender();
-        apiDialogRender();
-        toast("New gateway key created.", "ok");
-      } catch (e) {
-        toast(e.message, "err");
-      }
+      openConfirmDialog({
+        title: "Regenerate gateway key",
+        desc: "Regenerate the unified gateway key? The old key stops working immediately.",
+        confirmLabel: "Regenerate",
+        onConfirm: async () => {
+          try {
+            const data = await api("/api/gateway-key/regenerate", { method: "POST" });
+            S.state = data.state;
+            rerender();
+            apiDialogRender();
+            toast("New gateway key created.", "ok");
+          } catch (e) {
+            toast(e.message, "err");
+          }
+        },
+      });
       return;
     }
     if (act === "run-bench") return runBench(btn);
@@ -4558,9 +6714,12 @@
       const name = $("#epName")?.value.trim();
       const baseUrl = $("#epBase")?.value.trim();
       const imageBaseUrl = $("#epImageBase")?.value.trim();
+      const accountId = $("#epAccountId")?.value.trim();
+      const payload = { name, baseUrl, imageBaseUrl };
+      if (accountId !== undefined) payload.accountId = accountId;
       await withBtn(btn, async () => {
         try {
-          const data = await api(`/api/providers/${d.id}`, { method: "PATCH", body: { name, baseUrl, imageBaseUrl } });
+          const data = await api(`/api/providers/${d.id}`, { method: "PATCH", body: payload });
           S.state = data.state;
           setDialogNotice("Saved.", "ok");
           rerender();
@@ -4625,7 +6784,14 @@
     }
     if (act === "del-provider") {
       const p = findProvider(d.id);
-      if (p && confirm(`Delete provider "${p.name}"? Its keys and models are removed from FusionRelay.`)) deleteProvider(d.id);
+      if (p) {
+        openConfirmDialog({
+          title: "Delete provider",
+          desc: `Delete provider "${p.name}"? Its keys and models are removed from FusionRelay.`,
+          confirmLabel: "Delete provider",
+          onConfirm: () => deleteProvider(d.id),
+        });
+      }
       return;
     }
     if (act === "open-models") return openModelsDialog(d.id);
@@ -4727,9 +6893,10 @@
       S.leftSection = startPage;
       renderLeftNav();
       renderSidebar();
-      if (startPage === "media") loadMedia();
     }
+    loadMedia();
     renderAll();
+    renderChatModeUi();
     applySidebarLayout();
     window.addEventListener("resize", () => applySidebarLayout());
     setTimeout(() => scrollChat(true), 140);

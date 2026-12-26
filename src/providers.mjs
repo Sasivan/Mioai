@@ -1,8 +1,8 @@
 import { flattenContent, normalizeBase, truncate, sleep, abortError } from "./util.mjs";
 import { demoChatText, streamDemoText, demoImageSvg } from "./demo.mjs";
-import { heuristicRatings, guessVision } from "./ratings.mjs";
+import { heuristicRatings, guessVision, isNonChatModel } from "./ratings.mjs";
 
-export { heuristicRatings, guessVision };
+export { heuristicRatings, guessVision, isNonChatModel };
 
 export class ProviderError extends Error {
   constructor(status, message, { retryAfter = 0, code = "" } = {}) {
@@ -39,12 +39,12 @@ export const PRESETS = [
     type: "freeai",
     name: "FreeAI",
     tagline: "Free Nemotron 3.5 Lightning and auto routing modes",
-    baseUrl: "https://freeai.com/api/v1",
+    baseUrl: "https://www.freeai.com/api/v1",
     imageBaseUrl: "",
     needsKey: true,
     keyHint: "fai_…",
-    keyUrl: "https://freeai.com/settings/api",
-    help: "Create a free token in FreeAI Settings → API. Tokens start with fai_.",
+    keyUrl: "https://www.freeai.com/settings/api",
+    help: "Create a free token in FreeAI Settings → API. Tokens start with fai_. Uses www.freeai.com directly so auth headers are not dropped on redirect.",
     defaultModels: [
       { remoteId: "auto/chat:free", kind: "chat" },
       { remoteId: "auto/coding:free", kind: "chat" },
@@ -99,6 +99,57 @@ export const PRESETS = [
     ],
   },
   {
+    type: "cloudflare",
+    name: "Cloudflare Workers AI",
+    tagline: "Fast serverless GPUs with OpenAI-compatible /ai/v1 API",
+    baseUrl: "https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/v1",
+    imageBaseUrl: "",
+    needsKey: true,
+    needsAccountId: true,
+    accountIdHint: "32-char Account ID (dash.cloudflare.com URL)",
+    keyHint: "Workers AI API token (or ACCOUNT_ID:TOKEN)",
+    keyUrl: "https://dash.cloudflare.com/?to=/:account/ai/workers-ai",
+    help: "Enter your 32-character Cloudflare Account ID and Workers AI API token. (Pasting ACCOUNT_ID:TOKEN into the key box also works automatically.)",
+    defaultModels: [
+      { remoteId: "@cf/google/gemma-4-26b-a4b-it", kind: "chat" },
+      { remoteId: "@cf/openai/gpt-oss-20b", kind: "chat" },
+      { remoteId: "@cf/mistralai/mistral-small-3.1-24b-instruct", kind: "chat" },
+      { remoteId: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", kind: "chat" },
+      { remoteId: "@cf/openai/gpt-oss-120b", kind: "chat" },
+      { remoteId: "@cf/qwen/qwen2.5-coder-32b-instruct", kind: "chat" },
+      { remoteId: "@cf/meta/llama-4-scout-17b-16e-instruct", kind: "chat" },
+    ],
+  },
+  {
+    type: "ollama",
+    name: "Ollama Cloud",
+    tagline: "Hosted Ollama models at ollama.com/v1 (OpenAI-compatible)",
+    baseUrl: "https://ollama.com/v1",
+    imageBaseUrl: "",
+    needsKey: true,
+    keyHint: "OLLAMA_API_KEY",
+    keyUrl: "https://ollama.com/settings/keys",
+    help: "Create an Ollama Cloud API key at ollama.com/settings/keys. Requires credits or a plan at ollama.com/plans for chat calls. (For local Ollama use Custom with http://127.0.0.1:11434/v1.)",
+    defaultModels: [
+      { remoteId: "gemma4:31b", kind: "chat" },
+      { remoteId: "gpt-oss:20b", kind: "chat" },
+      { remoteId: "glm-5.3-flash", kind: "chat" },
+      { remoteId: "kimi-k2.7-code", kind: "chat" },
+    ],
+  },
+  {
+    type: "firecrawl",
+    name: "Firecrawl (Search & Scrape)",
+    tagline: "Live v2 web search and clean Markdown page scraping",
+    baseUrl: "https://api.firecrawl.dev/v2",
+    imageBaseUrl: "",
+    needsKey: true,
+    keyHint: "fc-…",
+    keyUrl: "https://www.firecrawl.dev/app/api-keys",
+    help: "Used automatically by FusionRelay web search and scraping (/v2/search and /v2/scrape) with DuckDuckGo & Blood Browser as fallbacks.",
+    defaultModels: [],
+  },
+  {
     type: "custom",
     name: "Custom OpenAI-compatible",
     tagline: "Any /v1 server: Ollama, vLLM, LM Studio, another gateway",
@@ -133,21 +184,77 @@ export function getPreset(type) {
   return PRESETS.find((p) => p.type === type) || null;
 }
 
+/**
+ * Normalize provider base URLs so redirect-heavy hosts don't strip Authorization headers.
+ */
+export function canonicalProviderBase(type, rawBase) {
+  let base = normalizeBase(rawBase);
+  if (type === "freeai" || /^https:\/\/freeai\.com\/api\/v1(?:\/|$)/i.test(base)) {
+    base = base.replace(/^https:\/\/freeai\.com(\/|$)/i, "https://www.freeai.com$1");
+  }
+  return base;
+}
+
+export function extractCloudflareAccountId(baseUrl) {
+  const m = String(baseUrl || "").match(/\/accounts\/([^/]+)\/ai/i);
+  if (!m) return "";
+  const id = m[1].trim();
+  if (!id || /^YOUR_ACCOUNT_ID$/i.test(id)) return "";
+  return id;
+}
+
+/**
+ * Resolve Cloudflare Workers AI target URL and Bearer token.
+ * Accepts either a real Account ID in baseUrl or `ACCOUNT_ID:API_TOKEN` pasted in the key box.
+ */
+export function resolveCloudflareTarget(baseUrl, apiKey) {
+  let base = normalizeBase(baseUrl || "https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/v1");
+  let token = String(apiKey || "").trim();
+  let accountId = extractCloudflareAccountId(base);
+
+  const colonIdx = token.indexOf(":");
+  if (colonIdx > 0) {
+    const maybeAcct = token.slice(0, colonIdx).trim();
+    const maybeTok = token.slice(colonIdx + 1).trim();
+    if (/^[a-f0-9]{32}$/i.test(maybeAcct) && maybeTok.length >= 16) {
+      if (!accountId) accountId = maybeAcct;
+      token = maybeTok;
+    }
+  }
+
+  if (accountId) {
+    if (/\/accounts\/[^/]+\/ai/i.test(base)) {
+      base = base.replace(/\/accounts\/[^/]+\/ai/i, `/accounts/${accountId}/ai`);
+    } else {
+      base = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1`;
+    }
+  }
+
+  return {
+    baseUrl: base,
+    token,
+    accountId,
+    missingAccountId: !accountId || /YOUR_ACCOUNT_ID/i.test(base),
+  };
+}
+
 /* ----------------------------- Model helpers ----------------------------- */
 
 export function guessKind(remoteId) {
   const id = String(remoteId || "").toLowerCase();
-  if (/(flux|stable[-_]?diffusion|sdxl|dall-?e|imagen|qwen-image|ernie-image|klein|phoenix|lucid|kandinsky|playground|image-gen|text-to-image|\.svg)/i.test(id)) return "image";
+  if (/(flux|stable[-_]?diffusion|sdxl|dall-?e|imagen|qwen-image|ernie-image|klein|phoenix|lucid|kandinsky|playground|image-gen|text-to-image|-image\b|image-|banana|\.image\b|\.svg)/i.test(id)) return "image";
+  if (isNonChatModel(id)) return "other";
   return "chat";
 }
 
 export function guessReasoning(remoteId) {
-  return /(reason|thinking|think|deepseek-r1|\/r1\b|qwq|\bo[134]\b|ultra|nemotron.*reason)/i.test(String(remoteId || ""));
+  return /(reason|thinking|think|deepseek-r1|\/r1\b|qwq|\bo[134]\b|ultra|nemotron.*reason|gpt-oss)/i.test(String(remoteId || ""));
 }
 
 export function guessQuality(remoteId, kind = "chat") {
   const id = String(remoteId || "").toLowerCase();
   if (kind === "image") return /flux\.1-dev|flux-?2|flux\.1-ultra|stable-diffusion-3\.5|qwen-image/i.test(id) ? 0.86 : 0.8;
+  if (kind !== "chat") return 0.5;
   if (/550b|253b|ultra|405b|671b|deepseek-r1|o3|opus|gpt-5|pro\b/i.test(id)) return 0.9;
   if (/reason|70b|72b|49b|32b|super|large|versatile|nemotron/i.test(id)) return 0.82;
   if (/mini|flash|8b|7b|3b|nano|small|haiku|lite|lightning|instant|free\b/i.test(id)) return 0.68;
@@ -159,12 +266,12 @@ export function modelMetaFromRemote(remoteId, kindHint) {
   return {
     remoteId,
     name: remoteId,
-    chat: kind !== "image",
+    chat: kind === "chat",
     image: kind === "image",
-    vision: kind !== "image" && guessVision(remoteId),
-    reasoning: guessReasoning(remoteId),
+    vision: kind === "chat" && guessVision(remoteId),
+    reasoning: kind === "chat" && guessReasoning(remoteId),
     quality: guessQuality(remoteId, kind),
-    enabled: true,
+    enabled: kind !== "other",
   };
 }
 
@@ -226,13 +333,27 @@ async function httpError(res) {
   return new ProviderError(res.status, truncate(msg, 500), { retryAfter: retryAfterSeconds(res), code });
 }
 
-async function* sseData(res) {
+async function* sseData(res, { idleMs = 35000, signal } = {}) {
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = "";
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      let timer = null;
+      const readPromise = reader.read();
+      const timeoutPromise = idleMs > 0
+        ? new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new ProviderError(504, "Provider stream timed out (no chunks).")), idleMs);
+          })
+        : null;
+      let step;
+      try {
+        step = timeoutPromise ? await Promise.race([readPromise, timeoutPromise]) : await readPromise;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+      if (signal?.aborted) throw abortError();
+      const { done, value } = step;
       if (done) break;
       buf += dec.decode(value, { stream: true });
       let idx;
@@ -245,6 +366,7 @@ async function* sseData(res) {
     if (buf.trim().startsWith("data:")) yield buf.trim().slice(5).trim();
   } finally {
     try {
+      await reader.cancel().catch(() => {});
       reader.releaseLock();
     } catch {}
   }
@@ -284,9 +406,20 @@ function cleanMessages(messages) {
 }
 
 async function openAiChat({ provider, apiKey, remoteId, messages, stream, onDelta, temperature, max_tokens, top_p, tools, tool_choice, response_format, signal, timeoutMs }) {
-  const base = normalizeBase(provider.baseUrl);
+  let base = canonicalProviderBase(provider.type, provider.baseUrl);
+  let token = String(apiKey || "").trim();
+  if (provider.type === "cloudflare") {
+    const cf = resolveCloudflareTarget(base, token);
+    if (cf.missingAccountId) {
+      throw new ProviderError(400, "Cloudflare Account ID is missing. Click Edit on Cloudflare Workers AI and enter your 32-character Account ID (or paste ACCOUNT_ID:TOKEN in the key box).");
+    }
+    base = cf.baseUrl;
+    token = cf.token;
+  }
+  const hasImagePart = (messages || []).some((m) => Array.isArray(m?.content) && m.content.some((p) => p && p.type === "image_url"));
+  const effectiveStream = provider.type === "cloudflare" && hasImagePart ? false : !!stream;
   const url = `${base}/chat/completions`;
-  const body = { model: remoteId, messages: cleanMessages(messages), stream: !!stream };
+  const body = { model: remoteId, messages: cleanMessages(messages), stream: effectiveStream };
   if (temperature != null) body.temperature = temperature;
   if (max_tokens != null) body.max_tokens = max_tokens;
   if (top_p != null) body.top_p = top_p;
@@ -296,8 +429,8 @@ async function openAiChat({ provider, apiKey, remoteId, messages, stream, onDelt
   }
   if (response_format) body.response_format = response_format;
 
-  const headers = { "Content-Type": "application/json", Accept: stream ? "text/event-stream" : "application/json" };
-  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  const headers = { "Content-Type": "application/json", Accept: effectiveStream ? "text/event-stream" : "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
   if (provider.type === "openrouter") {
     headers["HTTP-Referer"] = "http://localhost";
     headers["X-Title"] = "FusionRelay";
@@ -316,7 +449,7 @@ async function openAiChat({ provider, apiKey, remoteId, messages, stream, onDelt
   const ctype = res.headers.get("content-type") || "";
 
   // Some servers ignore stream=true and answer with JSON.
-  if (!stream || ctype.includes("application/json")) {
+  if (!effectiveStream || ctype.includes("application/json")) {
     let data;
     try {
       data = await res.json();
@@ -325,8 +458,11 @@ async function openAiChat({ provider, apiKey, remoteId, messages, stream, onDelt
     }
     if (data?.error) throw new ProviderError(502, extractErrorMessage(JSON.stringify(data)));
     const msg = data?.choices?.[0]?.message || {};
-    let text = partsToText(msg.content);
-    if (!text && (msg.reasoning_content || msg.reasoning)) text = String(msg.reasoning_content || msg.reasoning);
+    const rawContent = partsToText(msg.content);
+    const rawThought = String(msg.reasoning_content || msg.reasoning || "").trim();
+    let text = rawContent;
+    if (rawThought && rawContent) text = `<think>${rawThought}</think>\n\n${rawContent}`;
+    else if (!text && rawThought) text = rawThought;
     if (text && onDelta) onDelta(text);
     return {
       text,
@@ -338,13 +474,15 @@ async function openAiChat({ provider, apiKey, remoteId, messages, stream, onDelt
   }
 
   let text = "";
+  let reasoningOpen = false;
+  let reasoningText = "";
   let usage = null;
   let finishReason = "stop";
   let rawModel = remoteId;
   const toolAcc = [];
 
   try {
-    for await (const payload of sseData(res)) {
+    for await (const payload of sseData(res, { idleMs: Math.min(35000, timeoutMs || 35000), signal })) {
       if (!payload || payload === "[DONE]") continue;
       let chunk;
       try {
@@ -358,8 +496,21 @@ async function openAiChat({ provider, apiKey, remoteId, messages, stream, onDelt
       const choice = chunk?.choices?.[0];
       if (!choice) continue;
       const delta = choice.delta || {};
+      const rPiece = partsToText(delta.reasoning_content || delta.reasoning);
+      if (rPiece) {
+        if (!reasoningOpen) {
+          reasoningOpen = true;
+          onDelta?.("<think>");
+        }
+        reasoningText += rPiece;
+        onDelta?.(rPiece);
+      }
       const piece = partsToText(delta.content);
       if (piece) {
+        if (reasoningOpen) {
+          reasoningOpen = false;
+          onDelta?.("</think>\n\n");
+        }
         text += piece;
         onDelta?.(piece);
       }
@@ -381,6 +532,12 @@ async function openAiChat({ provider, apiKey, remoteId, messages, stream, onDelt
     throw new ProviderError(502, `Stream from ${provider.name} failed: ${e.message}`);
   }
 
+  if (reasoningOpen) {
+    reasoningOpen = false;
+    onDelta?.("</think>\n\n");
+  }
+  if (!text && reasoningText) text = reasoningText;
+
   const toolCalls = toolAcc.filter(Boolean);
   if (toolCalls.length) {
     toolCalls.forEach((t, i) => {
@@ -388,7 +545,14 @@ async function openAiChat({ provider, apiKey, remoteId, messages, stream, onDelt
     });
     finishReason = "tool_calls";
   }
-  return { text, usage, finish_reason: finishReason, tool_calls: toolCalls.length ? toolCalls : null, rawModel };
+  return {
+    text,
+    ...(reasoningText ? { reasoning: reasoningText } : {}),
+    usage,
+    finish_reason: finishReason,
+    tool_calls: toolCalls.length ? toolCalls : null,
+    rawModel,
+  };
 }
 
 /* ----------------------------- Chat: Google Gemini ----------------------------- */
@@ -437,7 +601,12 @@ async function googleChat({ provider, apiKey, remoteId, messages, stream, onDelt
   if (systemParts.length) body.systemInstruction = { parts: [{ text: systemParts.join("\n\n") }] };
   const cfg = {};
   if (temperature != null) cfg.temperature = temperature;
-  if (max_tokens != null) cfg.maxOutputTokens = max_tokens;
+  if (max_tokens != null) {
+    // Gemini 2.5/3/4 thinking models count reasoning tokens toward maxOutputTokens.
+    const needsThinkRoom = /gemini-(?:2\.5|3|4|helium)/i.test(remoteId);
+    const floor = Number(max_tokens) >= 4000 ? 16384 : 2048;
+    cfg.maxOutputTokens = needsThinkRoom ? Math.max(Number(max_tokens) || 0, floor) : max_tokens;
+  }
   if (top_p != null) cfg.topP = top_p;
   if (Object.keys(cfg).length) body.generationConfig = cfg;
 
@@ -462,10 +631,14 @@ async function googleChat({ provider, apiKey, remoteId, messages, stream, onDelt
       const block = data?.promptFeedback?.blockReason;
       throw new ProviderError(400, block ? `Prompt blocked by provider: ${block}` : "Provider returned no candidates.");
     }
-    const text = (cand.content?.parts || []).map((p) => p.text || "").join("");
+    const parts = cand.content?.parts || [];
+    const thought = parts.filter((p) => p.thought && p.text).map((p) => p.text).join("");
+    const answer = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join("");
     const um = data?.usageMetadata;
     return {
-      text,
+      thought,
+      answer,
+      text: thought && answer ? `<think>${thought}</think>\n\n${answer}` : answer || thought,
       usage: um ? { prompt_tokens: um.promptTokenCount || 0, completion_tokens: um.candidatesTokenCount || 0, total_tokens: (um.promptTokenCount || 0) + (um.candidatesTokenCount || 0) } : null,
       finish_reason: cand.finishReason === "STOP" ? "stop" : (cand.finishReason || "stop").toLowerCase(),
     };
@@ -475,27 +648,53 @@ async function googleChat({ provider, apiKey, remoteId, messages, stream, onDelt
     const data = await res.json();
     const out = parseResponse(data);
     if (out.text && onDelta) onDelta(out.text);
-    return { ...out, tool_calls: null, rawModel: remoteId };
+    return { text: out.text, usage: out.usage, finish_reason: out.finish_reason, tool_calls: null, rawModel: remoteId };
   }
 
   let text = "";
+  let thoughtOpen = false;
   let usage = null;
   let finishReason = "stop";
-  for await (const payload of sseData(res)) {
-    if (!payload || payload === "[DONE]") continue;
-    let data;
-    try {
-      data = JSON.parse(payload);
-    } catch {
-      continue;
+  try {
+    for await (const payload of sseData(res, { idleMs: Math.min(35000, timeoutMs || 35000), signal })) {
+      if (!payload || payload === "[DONE]") continue;
+      let data;
+      try {
+        data = JSON.parse(payload);
+      } catch {
+        continue;
+      }
+      const out = parseResponse(data);
+      if (out.thought) {
+        if (!thoughtOpen) {
+          thoughtOpen = true;
+          text += "<think>";
+          onDelta?.("<think>");
+        }
+        text += out.thought;
+        onDelta?.(out.thought);
+      }
+      if (out.answer) {
+        if (thoughtOpen) {
+          thoughtOpen = false;
+          text += "</think>\n\n";
+          onDelta?.("</think>\n\n");
+        }
+        text += out.answer;
+        onDelta?.(out.answer);
+      }
+      if (out.usage) usage = out.usage;
+      if (out.finish_reason) finishReason = out.finish_reason;
     }
-    const out = parseResponse(data);
-    if (out.text) {
-      text += out.text;
-      onDelta?.(out.text);
-    }
-    if (out.usage) usage = out.usage;
-    if (out.finish_reason) finishReason = out.finish_reason;
+  } catch (e) {
+    if (e instanceof ProviderError) throw e;
+    if (signal?.aborted) throw abortError();
+    if (e?.name === "AbortError" || e?.name === "TimeoutError") throw new ProviderError(504, "Provider stream timed out.");
+    throw new ProviderError(502, `Stream from ${provider.name} failed: ${e.message}`);
+  }
+  if (thoughtOpen) {
+    text += "</think>\n\n";
+    onDelta?.("</think>\n\n");
   }
   return { text, usage, finish_reason: finishReason, tool_calls: null, rawModel: remoteId };
 }
@@ -640,15 +839,46 @@ export async function fetchUpstreamModels({ provider, apiKey, timeoutMs = 20000 
   if (provider.type === "demo") {
     return (provider.models || []).map((m) => ({ remoteId: m.remoteId, name: m.name || m.remoteId, kind: m.image ? "image" : "chat" }));
   }
-  const base = normalizeBase(provider.baseUrl);
+  if (provider.type === "firecrawl") return [];
+  let base = canonicalProviderBase(provider.type, provider.baseUrl);
+  let token = String(apiKey || "").trim();
+  if (provider.type === "cloudflare") {
+    const cf = resolveCloudflareTarget(base, token);
+    if (cf.missingAccountId) {
+      throw new ProviderError(400, "Cloudflare Account ID is missing. Enter your 32-character Account ID in Edit provider (or paste ACCOUNT_ID:TOKEN in the key box).");
+    }
+    const cfUrl = `https://api.cloudflare.com/client/v4/accounts/${cf.accountId}/ai/models/search?per_page=100`;
+    const cfHeaders = { Accept: "application/json", ...(cf.token ? { Authorization: `Bearer ${cf.token}` } : {}) };
+    let cfRes;
+    try {
+      cfRes = await fetch(cfUrl, { headers: cfHeaders, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (e) {
+      if (e?.name === "TimeoutError") throw new ProviderError(504, "Cloudflare model list request timed out.");
+      throw new ProviderError(502, `Cannot reach Cloudflare Workers AI: ${e.message}`);
+    }
+    if (!cfRes.ok) throw await httpError(cfRes);
+    const cfData = await cfRes.json().catch(() => ({}));
+    const list = Array.isArray(cfData?.result) ? cfData.result : [];
+    const seenCf = new Set();
+    const outCf = [];
+    for (const item of list) {
+      const id = String(item?.name || "").trim();
+      if (!id || seenCf.has(id)) continue;
+      const task = String(item?.task?.name || "").toLowerCase();
+      if (!/text generation/.test(task) || /guard/.test(id.toLowerCase())) continue;
+      seenCf.add(id);
+      outCf.push({ remoteId: id, name: id, kind: "chat" });
+    }
+    return outCf;
+  }
   if (!base) throw new ProviderError(400, "Base URL is empty.");
   const headers = { Accept: "application/json" };
   let url = `${base}/models`;
   if (provider.type === "google") {
     url = `${base}/models?pageSize=1000`;
-    if (apiKey) headers["x-goog-api-key"] = apiKey;
-  } else if (apiKey) {
-    headers.Authorization = `Bearer ${apiKey}`;
+    if (token) headers["x-goog-api-key"] = token;
+  } else if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
   let res;
   try {
@@ -701,9 +931,41 @@ export async function testProviderKeys({ provider, keys, timeoutMs = 20000 }) {
   if (provider.type === "demo") {
     return { ok: true, ms: 8, count: (provider.models || []).length, source: "local", keyLabel: "built-in" };
   }
+  if (provider.type === "firecrawl") {
+    const candidates = (keys || []).slice(0, 3);
+    if (!candidates.length) return { ok: false, error: "No Firecrawl API key added yet. Paste your fc-… key, then test again." };
+    const base = normalizeBase(provider.baseUrl || "https://api.firecrawl.dev/v2").replace(/\/v1$/, "/v2");
+    const errors = [];
+    for (const k of candidates) {
+      const t0 = Date.now();
+      try {
+        const res = await fetch(`${base}/scrape`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${k.plain}`,
+          },
+          body: JSON.stringify({ url: "https://example.com", formats: ["markdown"] }),
+          signal: AbortSignal.timeout(Math.min(timeoutMs, 12000)),
+        });
+        if (!res.ok) throw await httpError(res);
+        const data = await res.json();
+        if (data?.success === false) throw new ProviderError(400, data?.error || "Firecrawl scrape failed");
+        return { ok: true, ms: Date.now() - t0, count: 0, source: "firecrawl-v2", keyLabel: k.label, warning: "Connected for web search & scraping (v2)." };
+      } catch (e) {
+        errors.push(`key ${k.label}: ${e?.message || "request failed"}`);
+      }
+    }
+    return { ok: false, error: errors[0] || "Firecrawl test failed.", errors };
+  }
   const candidates = (keys || []).slice(0, 3);
   if (!candidates.length) return { ok: false, error: "No API key added yet. Add a key, then test again." };
-  const chatModels = (provider.models || []).filter((m) => m.chat && m.enabled !== false).slice(0, 2);
+  const now = Date.now();
+  const chatModels = (provider.models || [])
+    .filter((m) => m.chat && m.enabled !== false && !isNonChatModel(m.remoteId) && (!m.deadUntil || m.deadUntil <= now))
+    .sort((a, b) => (heuristicRatings(b).chat || 0) - (heuristicRatings(a).chat || 0))
+    .slice(0, 3);
+  const deadModels = [];
   const errors = [];
   for (const k of candidates) {
     const t0 = Date.now();
@@ -724,7 +986,7 @@ export async function testProviderKeys({ provider, keys, timeoutMs = 20000 }) {
       let lastChatErr = null;
       for (const chatModel of chatModels) {
         try {
-          const r = await callChat({ provider, apiKey: k.plain, remoteId: chatModel.remoteId, messages: [{ role: "user", content: "Reply with OK." }], max_tokens: 8, timeoutMs });
+          const r = await callChat({ provider, apiKey: k.plain, remoteId: chatModel.remoteId, messages: [{ role: "user", content: "Reply with OK." }], max_tokens: 64, timeoutMs });
           chatOk = true;
           return {
             ok: true,
@@ -733,10 +995,15 @@ export async function testProviderKeys({ provider, keys, timeoutMs = 20000 }) {
             source: list ? "models+chat" : "chat",
             keyLabel: k.label,
             ...(list ? { models: list } : {}),
+            ...(deadModels.length ? { deadModels } : {}),
             chat: { ok: true, model: chatModel.remoteId, reply: truncate(r.text, 40) },
           };
         } catch (e2) {
           lastChatErr = e2;
+          const st2 = e2 instanceof ProviderError ? e2.status : 0;
+          if (st2 === 404 || /end of life|no longer available|decommissioned|not found for account|does not exist|do not have access/i.test(String(e2?.message || ""))) {
+            deadModels.push({ remoteId: chatModel.remoteId, reason: truncate(e2?.message || "unavailable", 140) });
+          }
         }
       }
       if (!chatOk) {
@@ -744,7 +1011,7 @@ export async function testProviderKeys({ provider, keys, timeoutMs = 20000 }) {
         // 400/404/422 for every model is a model-selection problem, not a key
         // problem: the key works, so report success with a warning.
         if (list && [400, 404, 422].includes(chatStatus)) {
-          return { ok: true, ms: Date.now() - t0, count: list.length, source: "models", keyLabel: k.label, models: list, warning: `Chat probe skipped: ${truncate(lastChatErr?.message || "model unavailable", 160)}`, chat: { ok: false, model: chatModels[0].remoteId, error: truncate(lastChatErr?.message || "failed", 160) } };
+          return { ok: true, ms: Date.now() - t0, count: list.length, source: "models", keyLabel: k.label, models: list, ...(deadModels.length ? { deadModels } : {}), warning: `Chat probe skipped: ${truncate(lastChatErr?.message || "model unavailable", 160)}`, chat: { ok: false, model: chatModels[0].remoteId, error: truncate(lastChatErr?.message || "failed", 160) } };
         }
         const prefix = list ? `model list works (${list.length} models) but chat failed on ${chatModels[0].remoteId}` : `chat failed on ${chatModels[0].remoteId}`;
         errors.push({ label: k.label, message: `${prefix}: ${lastChatErr?.message || "request failed"}`, status: chatStatus, chatFailed: true, keyOk: !!list });
@@ -757,6 +1024,15 @@ export async function testProviderKeys({ provider, keys, timeoutMs = 20000 }) {
     errors.push({ label: k.label, message: (listError || new Error("Provider test failed.")).message, status: listError instanceof ProviderError ? listError.status : 0, chatFailed: false, keyOk: false });
   }
   const first = errors[0];
+  const msg = first?.message || "";
+  let hint = "";
+  if (/YOUR_ACCOUNT_ID|Account ID is missing/i.test(msg)) {
+    hint = "Click Edit and enter your 32-character Cloudflare Account ID (or paste ACCOUNT_ID:TOKEN in the key box).";
+  } else if (/add usage credits|subscribe|ollama\.com\/plans/i.test(msg) || first?.status === 402) {
+    hint = "Your API key is valid, but this account needs usage credits or a paid plan before chat requests will run.";
+  } else if (/unauthenticated|connect your agent|invalid[^\n]{0,24}(key|token)|unauthori[sz]ed/i.test(msg)) {
+    hint = "The API key was refused. Create a new token in the provider dashboard, paste it here, then test again.";
+  }
   return {
     ok: false,
     error: first ? `key ${first.label}: ${first.message}` : "Provider test failed.",
@@ -764,6 +1040,6 @@ export async function testProviderKeys({ provider, keys, timeoutMs = 20000 }) {
     status: first?.status || 0,
     chatFailed: errors.some((e) => e.chatFailed),
     listFailed: errors.some((e) => !e.keyOk),
-    hint: /unauthenticated|connect your agent|invalid[^\n]{0,24}(key|token)|unauthori[sz]ed/i.test(first?.message || "") ? "The API key was refused. Create a new token in the provider dashboard, paste it here, then test again." : "",
+    hint,
   };
 }

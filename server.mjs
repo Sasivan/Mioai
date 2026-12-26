@@ -3,8 +3,8 @@ import { fileURLToPath } from "node:url";
 import { createApp } from "./src/app.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const PORT = Number(process.env.PORT || process.env.FUSIONRELAY_PORT) || 3456;
-const HOST = process.env.HOST || "127.0.0.1";
+const PORT = Number(process.env.PORT || process.env.FUSIONRELAY_PORT) || 3000;
+const HOST = process.env.HOST || "0.0.0.0";
 const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, "data");
 
 const app = createApp({ dataDir: DATA_DIR });

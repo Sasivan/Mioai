@@ -23,10 +23,11 @@ import {
   testProviderKeys,
 } from "./providers.mjs";
 import { heuristicPreset } from "./demo.mjs";
-import { TASKS, RATING_DIMS, TASK_FOCUS, TASK_FOCUS_IDS, heuristicRatings, heuristicTask, taskDim, guessVision } from "./ratings.mjs";
-import { skillsInstruction } from "./skills.mjs";
+import { TASKS, RATING_DIMS, TASK_FOCUS, TASK_FOCUS_IDS, heuristicRatings, heuristicTask, taskDim, guessVision, isNonChatModel, canonicalBaseModel, isDecisionSpecialist } from "./ratings.mjs";
+import { resolveSkillsContext, skillsInstruction } from "./skills.mjs";
 import { withWebContext } from "./web.mjs";
 import { withSearchContext, queriesFromText } from "./search.mjs";
+import { auditHtmlReplication, getImageDimensions } from "./visual.mjs";
 
 export const STRATEGIES = ["auto", "decision", "fusion", "balanced", "smartest", "fastest", "reliable", "round-robin", "priority"];
 
@@ -111,6 +112,55 @@ function modelVision(model) {
   return model.vision !== undefined ? !!model.vision : guessVision(model.remoteId || model.name || "");
 }
 
+/**
+ * Canonical architecture family for Mixture-of-Agents (MoA) diversity selection.
+ * Research shows heterogeneous proposer families reduce correlated blind spots.
+ */
+export function modelFamily(remoteId) {
+  const id = String(remoteId || "").toLowerCase();
+  if (/^demo-/.test(id)) return id; // Treat demo alpha/beta/gamma as distinct personas.
+  if (/deepseek/.test(id)) return "deepseek";
+  if (/qwen|qwq/.test(id)) return "qwen";
+  if (/claude/.test(id)) return "claude";
+  if (/gemini|gemma/.test(id)) return id.includes("gemma") ? "gemma" : "gemini";
+  if (/gpt-|codex|\bo[134]\b/.test(id)) return "openai";
+  if (/llama/.test(id)) return "llama";
+  if (/mistral|mixtral|codestral|devstral/.test(id)) return "mistral";
+  if (/nemotron/.test(id)) return "nemotron";
+  if (/grok/.test(id)) return "grok";
+  if (/command/.test(id)) return "cohere";
+  if (/phi-/.test(id)) return "phi";
+  return id.split(/[/:.-]/)[0] || "other";
+}
+
+/** Pick up to k diverse proposer models: distinct families first, then distinct providers, then score order. */
+function pickDiversePanel(candidates, k) {
+  const limit = clamp(Number(k) || 3, 1, 20);
+  const picked = [];
+  const usedKeys = new Set();
+  const usedFamilies = new Set();
+  const usedProviders = new Set();
+
+  const tryPass = (requireNewFamily, requireNewProvider) => {
+    for (const c of candidates) {
+      if (picked.length >= limit) break;
+      if (usedKeys.has(c.key)) continue;
+      const fam = modelFamily(c.remoteId);
+      if (requireNewFamily && usedFamilies.has(fam)) continue;
+      if (requireNewProvider && usedProviders.has(c.provider.id)) continue;
+      picked.push(c);
+      usedKeys.add(c.key);
+      usedFamilies.add(fam);
+      usedProviders.add(c.provider.id);
+    }
+  };
+
+  tryPass(true, true);
+  tryPass(true, false);
+  tryPass(false, false);
+  return picked;
+}
+
 /** Convert image parts to plain text for models that cannot view images. */
 function textOnlyContent(content) {
   if (!Array.isArray(content)) return content;
@@ -161,6 +211,7 @@ export function createRouter({ store, secure }) {
   const state = () => store.state;
   const generatedDir = path.join(store.dataDir, "generated");
   fs.mkdirSync(generatedDir, { recursive: true });
+  const explorationUsedByChat = new Set();
 
   /* ----------------------------- Keys & rotation ----------------------------- */
 
@@ -229,6 +280,21 @@ export function createRouter({ store, secure }) {
     if (provider.enabled) provider.status = "ready";
   }
 
+  function isModelScopedQuotaError(err) {
+    const msg = String(err?.message || "");
+    return /exceeded your current quota|limit:\s*0\b|per[_ -]?model|free[_ -]?tier.*model|quota exceeded for metric/i.test(msg);
+  }
+
+  function isUnavailableModelError(err) {
+    const msg = String(err?.message || "");
+    return /end of life|no longer available|decommissioned|deprecated and removed|has been retired|not found for account|model .* not found|is not found|does not exist|do not have access|not supported for|404 page not found/i.test(msg);
+  }
+
+  function isOverloadedModelError(err) {
+    const msg = String(err?.message || "");
+    return /high demand|overloaded|temporarily unavailable|try again later|at capacity/i.test(msg);
+  }
+
   function markKeyFailure(provider, key, err) {
     const status = err instanceof ProviderError ? err.status : 0;
     if (key.virtual) return;
@@ -236,13 +302,13 @@ export function createRouter({ store, secure }) {
     key.uses = (key.uses || 0) + 1;
     key.errors = (key.errors || 0) + 1;
     key.lastError = truncate(err?.message || "Request failed", 220);
+    // Model-scoped quota (e.g. a TTS/preview model with limit 0) must NOT cool down the whole provider key!
+    if (status === 429 && isModelScopedQuotaError(err)) return;
+    // Single-model timeouts (504) are model problems, not key problems — keep the key usable so failover works immediately.
     let seconds = 0;
-    if (status === 429) seconds = clamp(Number(err.retryAfter) || 30, 5, 3600);
+    if (status === 429) seconds = clamp(Number(err.retryAfter) || 15, 5, 3600);
     else if (status === 401 || status === 403) seconds = 60;
-    else if (status === 504 || status === 0) seconds = 10;
-    // 5xx and 400/404/422 are model or request problems, not key problems. Keep the
-    // key usable so the same request can fail over to another model on this provider;
-    // model scores drop instead, so later requests avoid the failing model.
+    else if (status === 0) seconds = 5;
     if (seconds > 0) {
       key.cooldownUntil = Date.now() + seconds * 1000;
       key.cooldownReason = status ? `HTTP ${status}` : "network error";
@@ -259,7 +325,18 @@ export function createRouter({ store, secure }) {
     const rel = (ok + 0.92 * 4) / (calls + 4);
     const emaMs = st?.emaMs ?? 1500;
     const speed = 1 - clamp(emaMs / 12000, 0, 1);
-    return { calls, ok, fail: st?.fail || 0, rel, speed, emaMs, avgMs: ok ? Math.round((st?.totalMs || 0) / ok) : null, tokens: st?.tokens || 0 };
+    return {
+      calls,
+      ok,
+      fail: st?.fail || 0,
+      rel,
+      speed,
+      emaMs,
+      avgMs: ok ? Math.round((st?.totalMs || 0) / ok) : null,
+      tokens: st?.tokens || 0,
+      lastOkAt: st?.lastOkAt || 0,
+      lastErrorAt: st?.lastErrorAt || 0,
+    };
   }
 
   function scoreModel(model) {
@@ -279,17 +356,20 @@ export function createRouter({ store, secure }) {
 
   function recordAttempt(modelKey, { ok, ms, usage }) {
     const st = state();
-    const rec = st.stats[modelKey] || (st.stats[modelKey] = { calls: 0, ok: 0, fail: 0, totalMs: 0, emaMs: null, tokens: 0, lastMs: 0, lastAt: 0 });
+    const now = Date.now();
+    const rec = st.stats[modelKey] || (st.stats[modelKey] = { calls: 0, ok: 0, fail: 0, totalMs: 0, emaMs: null, tokens: 0, lastMs: 0, lastAt: 0, lastOkAt: 0, lastErrorAt: 0 });
     rec.calls++;
-    rec.lastAt = Date.now();
+    rec.lastAt = now;
     rec.lastMs = Math.round(ms || 0);
     if (ok) {
       rec.ok++;
+      rec.lastOkAt = now;
       rec.totalMs += ms || 0;
       rec.emaMs = rec.emaMs == null ? ms || 0 : Math.round(rec.emaMs * 0.65 + (ms || 0) * 0.35);
       if (usage?.total_tokens) rec.tokens += usage.total_tokens;
     } else {
       rec.fail++;
+      rec.lastErrorAt = now;
     }
   }
 
@@ -300,21 +380,46 @@ export function createRouter({ store, secure }) {
     const key = model.key || "";
     const base = heuristicRatings(model);
     const stored = (state().ratings || {})[key];
-    if (!stored) return { ...base, source: "heuristic" };
+    if (!stored) return { ...base, source: "heuristic", neverUse: !!model.neverUse, isGem: false, evalScore: null, evalNote: "", exploredCount: 0 };
     const out = {};
     for (const d of RATING_DIMS) out[d] = Number.isFinite(stored[d]) ? clamp(Math.round(stored[d]), 0, 100) : base[d];
-    return { ...out, source: stored.source || "decision", at: stored.at || 0, by: stored.by || "" };
+    return {
+      ...out,
+      source: stored.source || "decision",
+      at: stored.at || 0,
+      by: stored.by || "",
+      neverUse: !!stored.neverUse || !!model.neverUse,
+      isGem: !!stored.isGem,
+      evalScore: stored.evalScore ?? null,
+      evalNote: stored.evalNote || "",
+      exploredCount: stored.exploredCount || 0,
+    };
   }
 
-  /** Mark for one task, blended with live reliability and speed. */
+  /** Mark for one task, blended dynamically with live reliability, recent errors, and speed. */
   function taskScore(model, dim, stats = null) {
     const r = ratingsFor(model);
     const st = stats || statsFor(model.key || "");
     const value = (r[dim] ?? 0) / 100;
-    return value * 0.74 + clamp(st.rel, 0, 1) * 0.18 + clamp(st.speed, 0, 1) * 0.08;
+    const isProvenOk = st.ok >= 1 && st.ok >= st.fail && (!st.lastErrorAt || st.lastOkAt >= st.lastErrorAt);
+    const speedPrior = st.ok > 0 ? st.speed : 1 - clamp((dim === "vision" ? 6500 : 2500) / 12000, 0, 1);
+    const provenBonus = isProvenOk ? 0.025 : 0;
+    const recentFailPenalty = st.lastErrorAt && Date.now() - st.lastErrorAt < 4 * 60 * 1000 && (!st.lastOkAt || st.lastErrorAt > st.lastOkAt)
+      ? (st.ok > 0 && st.fail <= 2 ? 0.08 : 0.24)
+      : 0;
+    // Accuracy-critical tasks (vision, code, long) weight capability higher than raw latency
+    // so generating a long, detailed HTML/code answer never drops a flagship model below a lite model.
+    const capTask = dim === "vision" || dim === "code" || dim === "long";
+    const isLite = /\b(?:flash-?lite|lite|mini|nano)\b/i.test(model.remoteId || "");
+    const litePenalty = isLite && (dim === "code" || dim === "vision") ? 0.14 : 0;
+    const capSpeed = st.ok > 0 ? 1 - clamp((st.emaMs ?? 2500) / 25000, 0, 1) : 1 - clamp((dim === "vision" ? 6500 : 2500) / 25000, 0, 1);
+    const wVal = capTask ? 0.78 : 0.60;
+    const wRel = capTask ? 0.17 : 0.25;
+    const wSpd = 1 - wVal - wRel;
+    return value * wVal + clamp(st.rel, 0, 1) * wRel + clamp(capTask ? capSpeed : speedPrior, 0, 1) * wSpd + provenBonus - recentFailPenalty - litePenalty;
   }
 
-  /** Chat candidates ranked for a task by its mark, then reliability and speed. */
+  /** Chat candidates ranked for a task by live health first, then decision mark, reliability, and speed. */
   function ratedCandidates(task) {
     const dim = taskDim(task);
     return readyCandidates({ kind: "chat" })
@@ -323,28 +428,74 @@ export function createRouter({ store, secure }) {
         const rating = ratingsFor(c.model);
         return { ...c, rating, stats, ts: taskScore(c.model, dim, stats) };
       })
-      // Live failures outrank a high mark: models that keep failing go last.
-      .sort((a, b) => Number(looksDead(a.stats)) - Number(looksDead(b.stats)) || b.ts - a.ts || (b.rating[dim] ?? 0) - (a.rating[dim] ?? 0) || (a.model.priority ?? 100) - (b.model.priority ?? 100) || a.key.localeCompare(b.key));
+      // Live failures outrank a high mark: models that keep failing, just timed out, or reached EOL go last.
+      .sort((a, b) => Number(looksDead(a.stats, a.model)) - Number(looksDead(b.stats, b.model)) || b.ts - a.ts || (b.rating[dim] ?? 0) - (a.rating[dim] ?? 0) || (a.model.priority ?? 100) - (b.model.priority ?? 100) || a.key.localeCompare(b.key));
   }
 
-  /** A model with real calls and zero successes (for example a removed endpoint) is not usable. */
-  function looksDead(stats) {
-    return stats.calls >= 2 && stats.ok === 0;
+  /** A model with real calls and zero successes, EOL/removed flag, or consecutive recent errors is degraded. */
+  function looksDead(stats, model = null) {
+    if (model?.deadUntil && model.deadUntil > Date.now()) return true;
+    if (stats.calls >= 2 && stats.ok === 0) return true;
+    if (stats.fail >= 2 && stats.lastErrorAt && Date.now() - stats.lastErrorAt < 90 * 1000 && (!stats.lastOkAt || stats.lastErrorAt > stats.lastOkAt)) return true;
+    return false;
+  }
+
+  /** Up to `limit` healthy decision models, diversified across providers and distinct base IDs. */
+  function decisionCandidates(limit = 3) {
+    const all = readyCandidates({ kind: "chat" });
+    if (!all.length) return [];
+    const st = state();
+    const out = [];
+    const seenKeys = new Set();
+    const seenBase = new Set();
+    const seenProv = new Set();
+    const pushIfNew = (c, requireNewProv = false) => {
+      if (!c || seenKeys.has(c.key)) return false;
+      const base = canonicalBaseModel(c.remoteId);
+      if (seenBase.has(base)) return false;
+      if (requireNewProv && seenProv.has(c.provider.id)) return false;
+      seenKeys.add(c.key);
+      seenBase.add(base);
+      seenProv.add(c.provider.id);
+      out.push(c);
+      return true;
+    };
+    if (st.settings.decisionModelId) {
+      const hit = all.find((c) => c.key === st.settings.decisionModelId);
+      if (hit) pushIfNew(hit, false);
+    }
+    const ranked = ratedCandidates("chat").map((c) => {
+      const longR = c.rating.long || 0;
+      const chatR = c.rating.chat || 0;
+      const isOk = c.stats.ok >= 1 && c.stats.ok >= c.stats.fail && (!c.stats.lastErrorAt || c.stats.lastOkAt >= c.stats.lastErrorAt);
+      const fastBonus = c.stats.ok > 0 ? clamp(1 - (c.stats.emaMs || 3000) / 10000, 0, 1) * 14 : 6;
+      const specialistPenalty = /customtools/i.test(c.remoteId) || isNonChatModel(c.remoteId) ? 50 : 0;
+      const dScore = longR * 0.45 + chatR * 0.40 + (isOk ? 12 : 0) + fastBonus - specialistPenalty;
+      return { ...c, dScore };
+    });
+    const alive = ranked
+      .filter((c) => !looksDead(c.stats, c.model) && !isDecisionSpecialist(c.remoteId))
+      .sort((a, b) => b.dScore - a.dScore);
+    for (const c of alive) {
+      if (out.length >= limit) break;
+      pushIfNew(c, true);
+    }
+    for (const c of alive) {
+      if (out.length >= limit) break;
+      pushIfNew(c, false);
+    }
+    if (!out.length) {
+      for (const c of ranked) {
+        if (out.length >= limit) break;
+        pushIfNew(c, false);
+      }
+    }
+    return out;
   }
 
   /** The high-intelligence model that thinks, classifies, rates, and judges. */
   function decisionCandidate() {
-    const all = readyCandidates({ kind: "chat" });
-    if (!all.length) return null;
-    const st = state();
-    if (st.settings.decisionModelId) {
-      const hit = all.find((c) => c.key === st.settings.decisionModelId);
-      if (hit) return hit;
-    }
-    const ranked = ratedCandidates("long");
-    const alive = ranked.filter((c) => !looksDead(c.stats));
-    // Prefer the best long-text model; tie-break toward reasoning models.
-    return alive.find((c) => c.rating.long >= 80) || alive[0] || ranked[0] || all[0];
+    return decisionCandidates(1)[0] || null;
   }
 
   function blockedProvidersNote() {
@@ -402,9 +553,13 @@ export function createRouter({ store, secure }) {
     const text = (flattenContent(lastUser?.content ?? "") || messagesToText(messages)).trim();
     const fallback = () => {
       const qs = queriesFromText(text);
-      return { queries: qs, reason: "from your question", by: "heuristic (no planner model used)", source: "heuristic" };
+      return { queries: qs, reason: "fast lookup", by: "heuristic (fast path)", source: "heuristic" };
     };
     if (!text) return { queries: [], reason: "empty request", by: "heuristic", source: "heuristic" };
+    // Fast path: short direct lookups (like "wuwa next banner") skip the slow planner LLM call.
+    if (text.length < 95 && !/\b(compare|versus|vs\.?|architecture|analyze|research|plan|multiple|both)\b/i.test(text)) {
+      return fallback();
+    }
     const cand = decisionCandidate();
     if (!cand) return fallback();
     try {
@@ -424,7 +579,7 @@ export function createRouter({ store, secure }) {
           stream: false,
           temperature: 0,
           max_tokens: 300,
-          timeoutMs: Math.min(15000, st.settings.requestTimeoutMs || 15000),
+          timeoutMs: Math.min(5500, st.settings.requestTimeoutMs || 5500),
         },
         { signal, trace: [] },
       );
@@ -464,64 +619,113 @@ export function createRouter({ store, secure }) {
   async function classifyTask(messages, { signal } = {}) {
     const st = state();
     const lastUser = [...(messages || [])].reverse().find((m) => m.role === "user");
-    const text = flattenContent(lastUser?.content ?? "") || messagesToText(messages);
+    const rawText = flattenContent(lastUser?.content ?? "") || messagesToText(messages);
+    const text = rawText.replace(/\n\n--- (?:Website content|Web search results)[\s\S]*$/i, "").trim();
     const fallback = heuristicTask(text);
     const hasImage = Array.isArray(lastUser?.content) && lastUser.content.some((p) => p && (p.type === "image_url" || p.type === "image"));
-    if (hasImage && fallback.task !== "image") {
-      return { task: "vision", dim: "vision", confidence: 0.95, reason: "Image attached to the message", by: "image attachment", source: "attachment" };
-    }
-    const cand = decisionCandidate();
-    if (!cand) return { ...fallback, dim: taskDim(fallback.task), by: "heuristic (no decision model ready)", source: "heuristic" };
-    try {
-      const res = await attemptCandidate(
-        cand,
-        {
-          messages: [
-            {
-              role: "system",
-              content:
-                `${TASK_ROUTER_MARK}: You are the task router. Classify the user's latest request into exactly one task:\n` +
-                '"image" = asks to create, draw, generate, or render an image/picture/photo/poster/logo. "Show me an image" or a link to an image is NOT image.\n' +
-                '"vision" = asks about an image, picture, photo, screenshot, diagram, chart, or image link (describe, read, explain, or answer from what it shows).\n' +
-                '"code" = write, fix, debug, review, explain, or refactor code/programming (any language, HTML/CSS/SQL/regex, scripts, APIs, web pages).\n' +
-                '"long" = hard reasoning, math, planning, analysis, comparison, research, strategy, long-form writing.\n' +
-                '"chat" = general questions, short answers, conversation, simple lookups, or questions about a linked web page.\n' +
-                'Reply with ONLY JSON: {"task":"image|vision|code|long|chat","confidence":0.0-1.0,"reason":"max 10 words"}',
-            },
-            { role: "user", content: "User request:\n" + truncate(text, 2500) },
-          ],
-          stream: false,
-          temperature: 0,
-          max_tokens: 400,
-          timeoutMs: Math.min(20000, st.settings.requestTimeoutMs || 20000),
-        },
-        { signal, trace: [] },
+    const prevAssistantHtml = (messages || []).some((m) => m?.role === "assistant" && /<!doctype\s+html|<canvas\b|<script\b/i.test(flattenContent(m.content)));
+    const wantsCode =
+      prevAssistantHtml ||
+      /\b(code|cod|html|htlm|css|js|javascript|typescript|canvas|svg|script|animat\w*|replicat\w*|recreat\w*|simulat\w*|live\s*(?:preview|view|anim\w*)|build|web ?page|ui|fillrect|filltext|requestanimationframe|ctx\.|tile|glyph|ascii|braille)\b/i.test(
+        text,
       );
-      const m = res.text.match(/\{[\s\S]*?\}/);
-      if (m) {
-        const j = JSON.parse(m[0]);
-        const raw = String(j.task || "").trim().toLowerCase();
-        const map = { image: "image", img: "image", code: "code", coding: "code", build: "code", dev: "code", long: "long", "long text": "long", longtext: "long", reasoning: "long", think: "long", thinking: "long", analysis: "long", chat: "chat", general: "chat", text: "chat", qa: "chat", vision: "vision", imageqa: "vision", "image qa": "vision", "image analysis": "vision", multimodal: "vision", ocr: "vision" };
-        const task = map[raw];
-        if (task) {
-          return {
-            task,
-            dim: taskDim(task),
-            confidence: clamp(Number(j.confidence) || 0.8, 0, 1),
-            reason: truncate(String(j.reason || "Decision model choice"), 90),
-            by: `${res.provider.name} · ${res.remoteId}`,
-            source: "decision",
-            model: res.remoteId,
-            provider: res.provider.name,
-            ms: res.ms,
-          };
-        }
-      }
-      return { ...fallback, dim: taskDim(fallback.task), by: `heuristic (unreadable decision from ${cand.remoteId})`, source: "heuristic" };
-    } catch (e) {
-      if (e?.name === "AbortError" || signal?.aborted) throw e?.name === "AbortError" ? e : abortError();
-      return { ...fallback, dim: taskDim(fallback.task), by: `heuristic (decision model unavailable: ${truncate(e?.message || "error", 80)})`, source: "heuristic" };
+    if (hasImage && (wantsCode || fallback.task !== "image")) {
+      return {
+        task: "vision",
+        dim: "vision",
+        wantsCode,
+        complexity: wantsCode ? "complex" : "moderate",
+        confidence: 0.96,
+        reason: wantsCode ? "Replicate or code from attached image" : "Image attached to the message",
+        by: "image attachment",
+        source: "attachment",
+      };
     }
+    if (fallback.task === "vision") {
+      return { ...fallback, dim: "vision", wantsCode, complexity: wantsCode ? "complex" : "moderate", by: "decision (vision match)", source: "heuristic" };
+    }
+    const cands = decisionCandidates(3);
+    if (!cands.length) return { ...fallback, dim: taskDim(fallback.task), complexity: fallback.task === "long" ? "complex" : fallback.task === "chat" && text.length < 110 ? "simple" : "moderate", by: "heuristic (no decision model ready)", source: "heuristic" };
+    // Fast path: obvious short factual lookups go straight to a fast single model in 0ms.
+    if (
+      fallback.task === "chat" &&
+      text.length < 110 &&
+      !/\b(why|prove|explain|compare|vs\.?|versus|analy[sz]e|design|architect|plan|write|essay|story|reason|step[- ]by[- ]step|trade-?off|pros and cons)\b/i.test(text)
+    ) {
+      return {
+        task: "chat",
+        dim: "chat",
+        complexity: "simple",
+        confidence: 0.92,
+        reason: "Fast lookup — single model",
+        by: "decision (fast path)",
+        source: "heuristic",
+        ms: 0,
+      };
+    }
+    let lastErr = null;
+    let lastCand = cands[0];
+    for (const cand of cands) {
+      lastCand = cand;
+      try {
+        const res = await attemptCandidate(
+          cand,
+          {
+            messages: [
+              {
+                role: "system",
+                content:
+                  `${TASK_ROUTER_MARK}: You are the task router. Classify the user's latest request into exactly one task:\n` +
+                  '"image" = asks to create, draw, generate, or render an image/picture/photo/poster/logo. "Show me an image" or a link to an image is NOT image.\n' +
+                  '"vision" = asks about an image, picture, photo, screenshot, diagram, chart, or image link (describe, read, explain, or answer from what it shows).\n' +
+                  '"code" = write, fix, debug, review, explain, or refactor code/programming (any language, HTML/CSS/SQL/regex, scripts, APIs, web pages).\n' +
+                  '"long" = hard reasoning, math, planning, analysis, comparison, research, strategy, long-form writing.\n' +
+                  '"chat" = general questions, short answers, conversation, simple lookups, or questions about a linked web page.\n' +
+                  'Also set "complexity": "simple" (direct lookup/short fact), "moderate" (standard coding/explanation), or "complex" (multi-step reasoning, architecture, deep comparison).\n' +
+                  'Reply with ONLY JSON: {"task":"image|vision|code|long|chat","complexity":"simple|moderate|complex","confidence":0.0-1.0,"reason":"max 10 words"}',
+              },
+              { role: "user", content: "User request:\n" + truncate(text, 2500) },
+            ],
+            stream: false,
+            temperature: 0,
+            max_tokens: 400,
+            timeoutMs: Math.min(4500, st.settings.requestTimeoutMs || 4500),
+          },
+          { signal, trace: [] },
+        );
+        const stripped = String(res.text || "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+        const m = stripped.match(/\{[\s\S]*?\}/);
+        if (m) {
+          const j = JSON.parse(m[0]);
+          const raw = String(j.task || "").trim().toLowerCase();
+          const map = { image: "image", img: "image", code: "code", coding: "code", build: "code", dev: "code", long: "long", "long text": "long", longtext: "long", reasoning: "long", think: "long", thinking: "long", analysis: "long", chat: "chat", general: "chat", text: "chat", qa: "chat", vision: "vision", imageqa: "vision", "image qa": "vision", "image analysis": "vision", multimodal: "vision", ocr: "vision" };
+          const task = map[raw];
+          const rawComp = String(j.complexity || "").trim().toLowerCase();
+          const complexity = ["simple", "moderate", "complex"].includes(rawComp)
+            ? rawComp
+            : task === "long" || text.length > 420 ? "complex" : task === "code" ? "moderate" : text.length < 60 ? "simple" : "moderate";
+          if (task) {
+            return {
+              task,
+              dim: taskDim(task),
+              complexity,
+              confidence: clamp(Number(j.confidence) || 0.8, 0, 1),
+              reason: truncate(String(j.reason || "Decision model choice"), 90),
+              by: `${res.provider.name} · ${res.remoteId}`,
+              source: "decision",
+              model: res.remoteId,
+              provider: res.provider.name,
+              ms: res.ms,
+            };
+          }
+        }
+        return { ...fallback, dim: taskDim(fallback.task), complexity: fallback.task === "long" ? "complex" : "moderate", by: `heuristic (unreadable decision from ${cand.remoteId})`, source: "heuristic" };
+      } catch (e) {
+        if (e?.name === "AbortError" || signal?.aborted) throw e?.name === "AbortError" ? e : abortError();
+        lastErr = e;
+      }
+    }
+    return { ...fallback, dim: taskDim(fallback.task), complexity: fallback.task === "long" ? "complex" : "moderate", by: `heuristic (decision backup fallback after ${lastCand.remoteId}: ${truncate(lastErr?.message || "error", 60)})`, source: "heuristic" };
   }
 
   /**
@@ -534,64 +738,82 @@ export function createRouter({ store, secure }) {
     st.ratings ||= {};
     const t0 = Date.now();
     const items = [];
+    const uniqueByBase = new Map();
+    const now = Date.now();
     for (const p of st.providers) {
+      if (!p.enabled) continue;
       for (const m of p.models || []) {
         if (m.enabled === false) continue;
+        if (!m.image && (!m.chat || isNonChatModel(m.remoteId))) continue;
+        if (m.deadUntil && m.deadUntil > now) continue;
         const key = m.key || `${p.id}::${m.remoteId}`;
-        items.push({ key, remoteId: m.remoteId, provider: p.name, kind: m.image ? "image" : "chat", reasoning: !!m.reasoning, base: ratingsFor({ ...m, key }) });
+        const item = { key, remoteId: m.remoteId, baseId: canonicalBaseModel(m.remoteId), provider: p.name, kind: m.image ? "image" : "chat", vision: !!m.vision && !m.image, reasoning: !!m.reasoning, base: ratingsFor({ ...m, key }) };
+        items.push(item);
+        const bk = `${p.id}::${item.baseId}`;
+        if (!uniqueByBase.has(bk) || item.remoteId.toLowerCase() === item.baseId) uniqueByBase.set(bk, item);
       }
     }
-    if (!items.length) throw new HttpError(400, "No enabled models to rate. Add a provider or enable some models first.", "no_models");
-    const cand = decisionCandidate();
-    const marks = {};
+    if (!items.length) throw new HttpError(400, "No enabled chat or image models to rate. Enable a provider or some models first.", "no_models");
+    const uniqueItems = [...uniqueByBase.values()];
+    const cands = decisionCandidates(3);
+    const marksByBase = {};
     let usedBy = "";
     let source = "heuristic";
     let failure = "";
-    if (cand) {
+    if (cands.length) {
       const batches = [];
-      for (let i = 0; i < items.length; i += 12) batches.push(items.slice(i, i + 12));
+      for (let i = 0; i < uniqueItems.length; i += 14) batches.push(uniqueItems.slice(i, i + 14));
       let okBatches = 0;
       for (const batch of batches) {
-        const list = batch.map((it) => ({ key: it.key, remoteId: it.remoteId, provider: it.provider, kind: it.kind, reasoning: it.reasoning }));
-        try {
-          const res = await attemptCandidate(
-            cand,
-            {
-              messages: [
-                {
-                  role: "system",
-                  content:
-                    `${MODEL_RATER_MARK}: You are the model rater for a task router. For every model in the JSON list, give five integer marks from 0 to 100:\n` +
-                    '"img" = can create images well (0 for chat models that cannot make images), "vision" = can read and understand images (0 for text-only models and image generators), "code" = writes and debugs code well, "long" = long-form writing, analysis, math and reasoning, "chat" = natural, useful conversation.\n' +
-                    'Use model names, knowledge of the model families, and the provider. Be realistic: small/fast/lightning models score lower on code and long; coder models score high on code; reasoning models score high on long; only multimodal models (for example Gemini, GPT-4o/5, Claude 3+, Llama 4, Nemotron Omni, Qwen-VL) score high on vision.\n' +
-                    'Reply with ONLY JSON: {"marks":{"<key>":{"img":0,"vision":0,"code":0,"long":0,"chat":0}}}',
-                },
-                { role: "user", content: JSON.stringify(list) },
-              ],
-              stream: false,
-              temperature: 0,
-              max_tokens: 1400,
-              timeoutMs: Math.min(60000, st.settings.requestTimeoutMs || 60000),
-            },
-            { signal, trace: [] },
-          );
-          usedBy = `${res.provider.name} · ${res.remoteId}`;
-          const m = res.text.match(/\{[\s\S]*\}/);
-          const j = m ? JSON.parse(m[0]) : null;
-          const got = j?.marks && typeof j.marks === "object" ? j.marks : {};
-          let used = 0;
-          for (const it of batch) {
-            const entry = got[it.key] || got[it.remoteId] || Object.entries(got).find(([k]) => k.endsWith(it.remoteId) || k.endsWith("::" + it.remoteId))?.[1];
-            if (entry && typeof entry === "object") {
-              marks[it.key] = entry;
-              used++;
+        const list = batch.map((it) => ({ key: it.key, remoteId: it.remoteId, provider: it.provider, kind: it.kind, vision: it.vision, reasoning: it.reasoning }));
+        let batchOk = false;
+        for (const cand of cands) {
+          try {
+            const res = await attemptCandidate(
+              cand,
+              {
+                messages: [
+                  {
+                    role: "system",
+                    content:
+                      `${MODEL_RATER_MARK}: You are the model rater for a task router. For every model in the JSON list, give five integer marks from 0 to 100:\n` +
+                      '"img" = can create images well (0 for chat models that cannot make images), "vision" = can read and understand images (0 for text-only models and image generators), "code" = writes and debugs code well, "long" = long-form writing, analysis, math and reasoning, "chat" = natural, useful conversation.\n' +
+                      'Use model names, knowledge of the model families, and the provider. Be realistic: small/fast/lightning models score lower on code and long; coder models score high on code; reasoning models score high on long; only multimodal models (for example Gemini, Gemma 3/4, GPT-4o/5, Claude 3+, Llama 4, Nemotron Omni/-VL, Qwen-VL) score high on vision.\n' +
+                      'Reply with ONLY JSON: {"marks":{"<key>":{"img":0,"vision":0,"code":0,"long":0,"chat":0}}}',
+                  },
+                  { role: "user", content: JSON.stringify(list) },
+                ],
+                stream: false,
+                temperature: 0,
+                max_tokens: 1800,
+                timeoutMs: Math.min(25000, st.settings.requestTimeoutMs || 25000),
+              },
+              { signal, trace: [] },
+            );
+            usedBy = `${res.provider.name} · ${res.remoteId}`;
+            const stripped = String(res.text || "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+            const m = stripped.match(/\{[\s\S]*\}/);
+            const j = m ? JSON.parse(m[0]) : null;
+            const got = j?.marks && typeof j.marks === "object" ? j.marks : {};
+            let used = 0;
+            for (const it of batch) {
+              const entry = got[it.key] || got[it.remoteId] || Object.entries(got).find(([k]) => k.endsWith(it.remoteId) || k.endsWith("::" + it.remoteId))?.[1];
+              if (entry && typeof entry === "object") {
+                marksByBase[`${it.provider}::${it.baseId}`] = entry;
+                used++;
+              }
             }
+            if (used) {
+              okBatches++;
+              batchOk = true;
+              break;
+            }
+          } catch (e) {
+            if (e?.name === "AbortError" || signal?.aborted) throw e?.name === "AbortError" ? e : abortError();
+            failure = truncate(e?.message || "decision model failed", 180);
           }
-          if (used) okBatches++;
-        } catch (e) {
-          if (e?.name === "AbortError" || signal?.aborted) throw e?.name === "AbortError" ? e : abortError();
-          failure = truncate(e?.message || "decision model failed", 180);
         }
+        if (!batchOk && !failure) failure = "decision models returned no usable marks";
       }
       if (okBatches) source = "decision";
     } else {
@@ -599,7 +821,7 @@ export function createRouter({ store, secure }) {
     }
     let ratedByDecision = 0;
     for (const it of items) {
-      const got = marks[it.key] || {};
+      const got = marksByBase[`${it.provider}::${it.baseId}`] || {};
       const prev = st.ratings[it.key] || null;
       const out = { source, by: usedBy || "heuristic", at: Date.now() };
       let any = false;
@@ -612,24 +834,98 @@ export function createRouter({ store, secure }) {
           out[d] = prev && Number.isFinite(prev[d]) ? prev[d] : it.base[d];
         }
       }
+      // Never let a rater hallucinate vision on a text-only/image-gen model.
+      if (!it.vision) out.vision = 0;
+      if (it.kind !== "image") out.img = 0;
       if (any) ratedByDecision++;
       st.ratings[it.key] = out;
     }
     st.ratingsRun = { at: Date.now(), by: usedBy || "heuristic", source, count: items.length, marked: ratedByDecision, error: failure || "" };
     const ms = Date.now() - t0;
+    const logCand = cands[0] || null;
     store.addLog({
       endpoint,
       type: "RATINGS",
-      status: source === "decision" ? 200 : 200,
+      status: 200,
       ms,
-      model: cand ? cand.remoteId : "heuristic",
-      provider: cand ? cand.provider.name : "ratings",
+      model: logCand ? logCand.remoteId : "heuristic",
+      provider: logCand ? logCand.provider.name : "ratings",
       note: `task tests: marked ${ratedByDecision}/${items.length} model(s)${usedBy ? ` by ${usedBy}` : " from model names"}${failure ? ` · decision failed: ${truncate(failure, 100)}` : ""}`,
       error: false,
       ratings: { count: items.length, marked: ratedByDecision, by: usedBy, source, error: failure || undefined },
     });
     store.save();
     return { count: items.length, marked: ratedByDecision, by: usedBy, source, error: failure || undefined, ms };
+  }
+
+  /**
+   * Evaluates an exploration model run using the decision model or heuristic.
+   * Discovers hidden gems (score >= 75 boosts rating & marks isGem) or demotes failing models (< 45 sets neverUse: true).
+   */
+  async function evaluateModelWithDecision(cand, { prompt = "", reply = "", task = "chat" } = {}) {
+    if (!cand) return null;
+    const key = cand.key;
+    const st = state();
+    st.ratings ||= {};
+    const cur = { ...(st.ratings[key] || heuristicRatings(cand.model)) };
+    cur.exploredCount = (cur.exploredCount || 0) + 1;
+    const dim = taskDim(task);
+    const dCand = decisionCandidate();
+    let score = null;
+    let evalNote = "";
+
+    if (!reply || /failed|error|timeout|stalled/i.test(reply)) {
+      score = 25;
+      evalNote = "Model call failed or timed out in exploration";
+    } else if (dCand && dCand.key !== cand.key) {
+      try {
+        const evalPrompt = [
+          {
+            role: "system",
+            content:
+              'You are an AI benchmark judge. Evaluate the quality of the model\'s response to the user\'s prompt. Score it from 0 to 100 based on accuracy, completeness, and instruction following. Output ONLY JSON: {"score": 85, "note": "Concise reason under 10 words"}',
+          },
+          { role: "user", content: `User Prompt:\n${truncate(prompt, 600)}\n\nModel Response:\n${truncate(reply, 1200)}` },
+        ];
+        const res = await attemptCandidate(dCand, { messages: evalPrompt, stream: false, temperature: 0, max_tokens: 90, timeoutMs: 12000 });
+        const m = res.text.match(/\{[\s\S]*?\}/);
+        if (m) {
+          const parsed = JSON.parse(m[0]);
+          if (Number.isFinite(parsed.score)) {
+            score = clamp(Math.round(Number(parsed.score)), 0, 100);
+            evalNote = String(parsed.note || "").slice(0, 80);
+          }
+        }
+      } catch {}
+    }
+
+    if (score == null) {
+      const len = String(reply || "").trim().length;
+      score = len > 200 ? 78 : len > 50 ? 68 : 42;
+      evalNote = "Exploration benchmark evaluation";
+    }
+
+    cur.evalScore = score;
+    cur.evalAt = Date.now();
+    if (score >= 75) {
+      cur[dim] = clamp((cur[dim] || 70) + 8, 0, 96);
+      cur.isGem = true;
+      cur.neverUse = false;
+      cand.model.neverUse = false;
+      cur.evalNote = evalNote ? `Gem (${score}/100): ${evalNote}` : "Hidden Gem (+boosted)";
+    } else if (score < 45) {
+      cur[dim] = clamp((cur[dim] || 50) - 20, 0, 100);
+      cur.neverUse = true;
+      cand.model.neverUse = true;
+      cur.isGem = false;
+      cur.evalNote = evalNote ? `Never-Use (${score}/100): ${evalNote}` : "Demoted to Never-Use by Decision";
+    } else {
+      cur.evalNote = evalNote ? `Tested (${score}/100): ${evalNote}` : `Exploration score: ${score}`;
+    }
+
+    st.ratings[key] = cur;
+    store.save();
+    return { score, neverUse: cur.neverUse, isGem: cur.isGem, note: cur.evalNote };
   }
 
   /* ----------------------------- Candidates ----------------------------- */
@@ -639,6 +935,7 @@ export function createRouter({ store, secure }) {
     const out = [];
     for (const provider of st.providers) {
       if (!provider.enabled) continue;
+      if (provider.type === "firecrawl") continue;
       // Skip providers whose key/account was refused for chat (e.g. FreeAI 401).
       if (kind === "chat" && chatBlockActive(provider)) continue;
       const keys = provider.keys || [];
@@ -646,9 +943,11 @@ export function createRouter({ store, secure }) {
       if (requireKey && !hasKey) continue;
       for (const model of provider.models || []) {
         if (model.enabled === false) continue;
-        if (kind === "chat" && !model.chat) continue;
+        if (kind === "chat" && (!model.chat || (!requested && isNonChatModel(model.remoteId)))) continue;
         if (kind === "image" && !model.image) continue;
         const key = model.key || `${provider.id}::${model.remoteId}`;
+        if (!requested && model.deadUntil && model.deadUntil > Date.now()) continue;
+        if (!requested && (model.neverUse || state().ratings?.[key]?.neverUse)) continue;
         if (requested && requested !== key && requested !== model.remoteId) continue;
         out.push({ provider, model, key, remoteId: model.remoteId });
       }
@@ -741,6 +1040,17 @@ export function createRouter({ store, secure }) {
         if (isChatBlockError(err)) {
           provider.chatBlocked = { at: Date.now(), status: err instanceof ProviderError ? err.status : 401, reason: truncate(err?.message || "Key refused for chat", 200) };
         }
+        // Automatically park EOL, account-missing, zero-quota, overloaded, or timed-out models so routing skips straight to healthy models.
+        if (isUnavailableModelError(err)) {
+          model.deadUntil = Date.now() + 24 * 60 * 60 * 1000;
+        } else if (err instanceof ProviderError && err.status === 429 && isModelScopedQuotaError(err)) {
+          const isZeroQuota = /limit:\s*0\b/i.test(String(err.message || ""));
+          model.deadUntil = Date.now() + (isZeroQuota ? 24 * 60 * 60 * 1000 : clamp(Number(err.retryAfter) || 40, 15, 90) * 1000);
+        } else if (isOverloadedModelError(err) || (err instanceof ProviderError && err.status === 503)) {
+          model.deadUntil = Date.now() + 45 * 1000;
+        } else if (err instanceof ProviderError && err.status === 504) {
+          model.deadUntil = Date.now() + 180 * 1000;
+        }
         recordAttempt(cand.key, { ok: false, ms });
         const status = err instanceof ProviderError ? err.status : 502;
         trace?.push({
@@ -827,46 +1137,106 @@ export function createRouter({ store, secure }) {
 
   /* ----------------------------- Fusion ----------------------------- */
 
-  async function runFusion({ messages, stream, onDelta, onEvent, style, temperature, max_tokens, fusionOverride, signal, endpoint, silent, plan = null, web = null }) {
+  async function runFusion({ messages, stream, onDelta, onEvent, style, temperature, max_tokens, fusionOverride, signal, endpoint, silent, plan = null, web = null, chatMode = "chat" }) {
     const st = state();
     const t0 = Date.now();
     const cfg = { ...(st.settings.fusion || {}), ...(fusionOverride || {}) };
     const all = readyCandidates({ kind: "chat" });
     if (!all.length) throw new HttpError(503, "Fusion needs at least one ready chat model. Add a provider key or enable the Demo provider.", "no_model");
+    const healthyAll = all.filter((c) => !looksDead(statsFor(c.key), c.model));
+    const poolAll = healthyAll.length ? healthyAll : all;
 
-    const k = clamp(Number(cfg.k) || 3, 1, 6);
+    const k = clamp(Number(cfg.k) || 3, 1, 5);
+    const lastUserText = flattenContent([...(messages || [])].reverse().find((m) => m.role === "user")?.content ?? "");
+    const inferredTask = plan?.task || heuristicTask(lastUserText).task;
+    const isComplexTask =
+      chatMode === "think" ||
+      plan?.taskInfo?.complexity === "complex" ||
+      plan?.task === "long" ||
+      plan?.task === "code" ||
+      Boolean(plan?.visionCode) ||
+      inferredTask === "code" ||
+      inferredTask === "long" ||
+      /```/.test(lastUserText) ||
+      lastUserText.length > 400;
+    const isFastFusion =
+      !isComplexTask &&
+      (plan?.task === "fastest" ||
+        plan?.taskInfo?.complexity === "simple" ||
+        (!plan && inferredTask === "chat" && lastUserText.length < 160));
+    const totalMsgChars = messagesToText(messages).length;
+    const isSmallGroqForBigPrompt = (c) =>
+      c.provider?.id === "prv_0825da9f94e0" &&
+      totalMsgChars > 9000 &&
+      /(gpt-oss-20b|llama-3\.1-8b|allam|gemma)/i.test(c.remoteId);
+    const isFastNonReason = (c) =>
+      !isDecisionSpecialist(c.remoteId) &&
+      !isNonChatModel(c.remoteId) &&
+      !c.model.reasoning &&
+      !/reasoning|think|\br1\b|pro\b|ultra|550b|405b|671b|laguna|decider/i.test(c.remoteId) &&
+      (ratingsFor(c.model).chat ?? 0) >= 72;
+
+    const slotKey = inferredTask === "code" ? "code" : inferredTask === "long" ? "think" : inferredTask === "chat" ? "chat" : "";
+    const slotList = !plan && slotKey && Array.isArray(cfg.slots?.[slotKey]) && cfg.slots[slotKey].length >= 1
+      ? cfg.slots[slotKey]
+      : null;
+    const panelSource = Array.isArray(fusionOverride?.panel) && fusionOverride.panel.length
+      ? fusionOverride.panel
+      : slotList || cfg.panel || [];
     let panel = [];
-    for (const key of cfg.panel || []) {
+    for (const key of panelSource) {
       const c = all.find((x) => x.key === key);
       if (c && !panel.some((p) => p.key === c.key)) panel.push(c);
     }
-    panel = panel.slice(0, k);
+    const maxPanelForMode = isFastFusion && !fusionOverride?.panel?.length ? Math.min(k, 2) : slotList ? 5 : k;
+    panel = panel.slice(0, maxPanelForMode);
     if (!panel.length) {
-      const sorted = orderCandidates(all, "balanced", { rotate: true });
-      const seen = new Set();
-      for (const c of sorted) {
-        if (panel.length >= k) break;
-        if (!seen.has(c.provider.id)) {
-          panel.push(c);
-          seen.add(c.provider.id);
-        }
-      }
-      for (const c of sorted) {
-        if (panel.length >= k) break;
-        if (!panel.some((p) => p.key === c.key)) panel.push(c);
+      if (isFastFusion) {
+        const fastOnly = poolAll.filter(isFastNonReason);
+        const fastPool = fastOnly.length >= 2 ? fastOnly : poolAll.filter((c) => !isDecisionSpecialist(c.remoteId));
+        const sortedFast = orderCandidates(fastPool, "fastest", { rotate: true });
+        panel = pickDiversePanel(sortedFast, Math.min(k, 2));
+      } else {
+        const sorted = orderCandidates(poolAll.filter((c) => !isDecisionSpecialist(c.remoteId) && !isSmallGroqForBigPrompt(c)), chatMode === "think" ? "smartest" : "balanced", { rotate: true });
+        panel = pickDiversePanel(sorted, k);
       }
     }
 
     let judge = plan?.judgeKey ? all.find((c) => c.key === plan.judgeKey) : null;
     if (!judge && cfg.judgeModelId) judge = all.find((c) => c.key === cfg.judgeModelId) || null;
     if (!judge) {
-      const sorted = orderCandidates(all, "balanced", { rotate: false });
-      judge = sorted.find((c) => !panel.some((p) => p.key === c.key)) || sorted[0];
+      const judgePool = isFastFusion ? (poolAll.filter(isFastNonReason).length ? poolAll.filter(isFastNonReason) : poolAll) : poolAll;
+      const sorted = orderCandidates(judgePool.filter((c) => !isDecisionSpecialist(c.remoteId)), isFastFusion ? "fastest" : chatMode === "think" ? "smartest" : "balanced", { rotate: false });
+      judge = sorted.find((c) => !panel.some((p) => p.key === c.key)) || sorted[0] || all[0];
     }
     // Auto mode can hand in backup judges: if the judge fails, the next model merges the drafts.
     const backupJudges = (plan?.backupJudgeKeys || [])
-      .map((k) => all.find((c) => c.key === k))
+      .map((bk) => all.find((c) => c.key === bk))
       .filter((c) => c && c.key !== judge.key);
+
+    // Standby pool allows any panel slot that fails fast (413/429/404/timeout) to swap in another healthy model immediately.
+    const panelAndJudgeKeys = new Set([...panel.map((p) => p.key), judge.key]);
+    const standbySource = Array.isArray(fusionOverride?.standbyPool) && fusionOverride.standbyPool.length
+      ? fusionOverride.standbyPool.map((bk) => all.find((c) => c.key === bk)).filter(Boolean)
+      : orderCandidates(poolAll, isFastFusion ? "fastest" : inferredTask === "code" ? "smartest" : "balanced", { rotate: false });
+    const standbyQueue = standbySource
+      .filter((c) =>
+        c &&
+        !panelAndJudgeKeys.has(c.key) &&
+        !isDecisionSpecialist(c.remoteId) &&
+        !isNonChatModel(c.remoteId) &&
+        !isSmallGroqForBigPrompt(c) &&
+        !looksDead(statsFor(c.key), c.model) &&
+        (!isFastFusion || isFastNonReason(c))
+      )
+      .sort((a, b) => {
+        const sa = statsFor(a.key);
+        const sb = statsFor(b.key);
+        const pa = sa.ok > 0 && (!sa.lastErrorAt || sa.lastOkAt >= sa.lastErrorAt) ? 1 : 0;
+        const pb = sb.ok > 0 && (!sb.lastErrorAt || sb.lastOkAt >= sb.lastErrorAt) ? 1 : 0;
+        return pb - pa;
+      })
+      .slice(0, 6);
 
     const quorum = clamp(Number(cfg.quorum) || 0, 0, panel.length);
     const trace = [];
@@ -881,30 +1251,69 @@ export function createRouter({ store, secure }) {
 
     let okCount = 0;
     let resolveQuorum;
+    let graceTimer = null;
     const quorumPromise = quorum > 0 ? new Promise((r) => (resolveQuorum = r)) : null;
 
+    const PERSPECTIVES = [
+      "Give the most direct, accurate, well-structured answer.",
+      "Prioritize edge cases, caveats, verification steps, and pitfalls others might miss.",
+      "Prioritize concrete examples, practical trade-offs, and clear actionable steps.",
+      "Prioritize concise synthesis, exact terminology, and checking factual consistency.",
+    ];
+    const draftTimeoutMs = isFastFusion
+      ? Math.min(18000, st.settings.requestTimeoutMs || 18000)
+      : Math.min(70000, st.settings.requestTimeoutMs || 70000);
+    const runSingleSlot = async (cand, i) => {
+      const usePerspectives = isComplexTask && panel.length >= 2;
+      const draftMsgs = usePerspectives
+        ? [{ role: "system", content: `Specialist perspective ${i + 1}: ${PERSPECTIVES[i % PERSPECTIVES.length]}` }, ...messages]
+        : messages;
+      const draftMaxTokens = isFastFusion
+        ? Math.min(Math.max(Number(max_tokens) || 900, 600), 1400)
+        : Math.max(Number(max_tokens) || 0, chatMode === "think" ? 8192 : plan?.visionCode ? 8192 : plan?.task === "code" ? 6000 : 1800);
+      return attemptCandidate(
+        cand,
+        { messages: draftMsgs, stream: false, temperature, max_tokens: draftMaxTokens, timeoutMs: draftTimeoutMs },
+        { signal: ac.signal, trace },
+      );
+    };
     const draftPromise = Promise.all(
-      panel.map(async (cand, i) => {
-        try {
-          const res = await attemptCandidate(
-            cand,
-            { messages, stream: false, temperature, max_tokens: Math.max(Number(max_tokens) || 0, 900), timeoutMs: st.settings.requestTimeoutMs },
-            { signal: ac.signal, trace },
-          );
-          drafts[i] = { ...drafts[i], status: "ok", content: res.text, ms: res.ms, keyLabel: res.keyLabel, providerId: cand.provider.id, usage: res.usage };
-          okCount++;
-          if (resolveQuorum && okCount >= quorum) resolveQuorum();
-          onEvent?.({ type: "draft-done", index: i, model: cand.remoteId, provider: cand.provider.name, ok: true, ms: res.ms, content: res.text });
-        } catch (e) {
-          if (e?.name === "AbortError" && ac.signal.aborted && !signal?.aborted) {
-            drafts[i] = { ...drafts[i], status: "aborted" };
-            onEvent?.({ type: "draft-done", index: i, model: cand.remoteId, provider: cand.provider.name, ok: false, aborted: true, error: "Stopped early: quorum reached." });
+      panel.map(async (initialCand, i) => {
+        let cand = initialCand;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const attemptT0 = Date.now();
+          try {
+            const res = await runSingleSlot(cand, i);
+            panel[i] = cand;
+            drafts[i] = { ...drafts[i], modelKey: cand.key, model: cand.remoteId, provider: cand.provider.name, status: "ok", content: res.text, ms: res.ms, keyLabel: res.keyLabel, providerId: cand.provider.id, usage: res.usage };
+            okCount++;
+            if (resolveQuorum && okCount >= quorum) resolveQuorum();
+            if (!quorumPromise && panel.length >= 3 && okCount >= 2 && !graceTimer) {
+              graceTimer = setTimeout(() => { if (!ac.signal.aborted) ac.abort(); }, isFastFusion ? 6000 : 18000);
+            }
+            onEvent?.({ type: "draft-done", index: i, model: cand.remoteId, provider: cand.provider.name, ok: true, ms: res.ms, content: res.text });
+            return;
+          } catch (e) {
+            if (e?.name === "AbortError" && ac.signal.aborted && !signal?.aborted) {
+              drafts[i] = { ...drafts[i], status: "aborted" };
+              onEvent?.({ type: "draft-done", index: i, model: cand.remoteId, provider: cand.provider.name, ok: false, aborted: true, error: "Stopped early after ready drafts." });
+              return;
+            }
+            if (signal?.aborted) throw e;
+            const elapsedAttempt = Date.now() - attemptT0;
+            const canSwapFast = attempt < 2 && (elapsedAttempt < 6000 || attempt === 0);
+            const replacement = canSwapFast ? standbyQueue.shift() : null;
+            if (replacement && !ac.signal.aborted) {
+              cand = replacement;
+              drafts[i] = { ...drafts[i], modelKey: cand.key, model: cand.remoteId, provider: cand.provider.name, status: "pending" };
+              onEvent?.({ type: "draft-start", index: i, total: panel.length, model: cand.remoteId, provider: cand.provider.name, modelKey: cand.key, fallback: true });
+              continue;
+            }
+            const msg = truncate(e?.message || "Draft failed", 200);
+            drafts[i] = { ...drafts[i], status: "failed", error: msg, ms: 0 };
+            onEvent?.({ type: "draft-done", index: i, model: cand.remoteId, provider: cand.provider.name, ok: false, error: msg });
             return;
           }
-          if (signal?.aborted) throw e;
-          const msg = truncate(e?.message || "Draft failed", 200);
-          drafts[i] = { ...drafts[i], status: "failed", error: msg, ms: 0 };
-          onEvent?.({ type: "draft-done", index: i, model: cand.remoteId, provider: cand.provider.name, ok: false, error: msg });
         }
       }),
     );
@@ -919,6 +1328,7 @@ export function createRouter({ store, secure }) {
     } else {
       await draftPromise.catch(() => {});
     }
+    if (graceTimer) clearTimeout(graceTimer);
     signal?.removeEventListener("abort", onParentAbort);
     if (signal?.aborted) throw abortError();
 
@@ -944,18 +1354,72 @@ export function createRouter({ store, secure }) {
       throw new HttpError(502, `Fusion failed: every panel model failed. ${firstError}`, "fusion_failed", { drafts, trace });
     }
 
-    const convo = messagesToText((messages || []).slice(0, -1)).slice(-3000) || "(no earlier turns)";
+    const pageMode = okDrafts.some((d) => /```html/i.test(d.content || ""));
+    const convo = messagesToText((messages || []).slice(0, -1)).slice(pageMode ? -800 : -3000) || "(no earlier turns)";
     const lastUser = messagesToText((messages || []).slice(-1));
     // HTML page drafts are long. Keep them whole for the judge so the final page is complete.
-    const pageMode = okDrafts.some((d) => /```html/i.test(d.content || ""));
-    const draftCap = pageMode ? 14000 : 4500;
-    const draftText = okDrafts.map((d, i) => `### Draft ${i + 1} — ${d.model} (${d.provider})\n${truncate(d.content, draftCap)}`).join("\n\n");
-    const judgeSystem =
-      "You are the decision model and fusion judge. You receive the task and several candidate drafts from different models for the same user request. " +
-      "Check every draft against the request and the task" + (plan?.task ? ` (${plan.task})` : "") + ": keep correct points, fix errors and missing details, drop wrong or repeated parts, and resolve disagreements. " +
-      "Write ONE final answer that is complete and better than every draft. Do not mention the drafts or the panel unless it helps the user. " +
-      styleInstruction(style);
-    const judgeUser = `Conversation so far:\n${convo}\n\nLatest user request:\n${lastUser}\n\nCandidate drafts:\n${draftText}\n\nWrite the final answer for the latest user request.`;
+    const draftCap = pageMode ? 12000 : isFastFusion ? 2400 : 4800;
+    const cleanFastDraft = (txt) => {
+      if (!isFastFusion) return String(txt || "");
+      let s = String(txt || "")
+        .replace(/<think>[\s\S]*?<\/think>/gi, "")
+        .replace(/<think>[\s\S]*$/gi, "")
+        .trim();
+      if (/^Here's a thinking process:/i.test(s) && s.length > 260) {
+        const tail = s.split(/\n{2,}/).slice(-2).join("\n").trim();
+        if (tail) s = tail;
+      }
+      return s || String(txt || "");
+    };
+    const draftText = okDrafts
+      .map((d, i) => {
+        const fam = modelFamily(d.model);
+        const rScore = plan?.panelRatings?.[d.modelKey];
+        const metaTag = [`family: ${fam}`, rScore != null ? `rating: ${rScore}` : "", d.ms ? `${d.ms}ms` : ""].filter(Boolean).join(", ");
+        return `### Draft ${i + 1} — ${d.model} (${d.provider}${metaTag ? ` · ${metaTag}` : ""})\n${truncate(cleanFastDraft(d.content), draftCap)}`;
+      })
+      .join("\n\n");
+    // Stage 3: Deterministic cross-critique of parallel drafts (consensus, depth, speed, rating).
+    const critiqueScores = okDrafts.map((d) => {
+      const len = String(d.content || "").trim().length;
+      const hasCode = /```/.test(d.content || "");
+      const hasLinks = /\]\(https?:\/\//.test(d.content || "");
+      const rScore = Number(plan?.panelRatings?.[d.modelKey] ?? scoreModel(panel[d.index].model).score) || 70;
+      const rel = Number(statsFor(d.modelKey)?.rel) || 1;
+      const qualityPts = Math.round(rScore * rel);
+      const structurePts = (len > 160 ? 10 : 0) + (/\n[-*\d]/.test(d.content || "") ? 8 : 0) + (hasCode && plan?.task === "code" ? 12 : 0) + (hasLinks ? 6 : 0);
+      return {
+        model: d.model,
+        provider: d.provider,
+        score: qualityPts + structurePts,
+        rating: rScore,
+        chars: len,
+        ms: d.ms || 0,
+      };
+    }).sort((a, b) => b.score - a.score);
+    const critiqueNote = critiqueScores.map((c, idx) => `#${idx + 1} ${c.model} (score ${c.score}, ${c.chars} chars, ${c.ms}ms)`).join("; ");
+    onEvent?.({ type: "critique", ranking: critiqueScores, summary: critiqueNote });
+
+    const judgeBp = plan?.blueprintText ? `\n\nVerified Visual Blueprint to enforce strictly:\n${plan.blueprintText}` : "";
+    const thinkJudgeNote = chatMode === "think" ? "\nPreserve clear `<think>...</think>` verification reasoning before the final answer." : "";
+    const judgeSystem = isFastFusion
+      ? "You are a fast Mixture-of-Agents judge. Merge the strongest parts of the candidate drafts into ONE crisp, accurate, direct response. Fix any contradictions, omit filler, and never mention drafts or other models." + styleInstruction(style)
+      : "You are the Mixture-of-Agents aggregator and decision judge. You receive multiple independent candidate drafts from diverse specialist models for the same user request" +
+        (plan?.task ? ` (task: ${plan.task})` : "") +
+        ". Follow this 4-step synthesis & improvement protocol:\n" +
+        "1. Cross-evaluate every draft for factual accuracy, logical soundness, completeness, and adherence to the user's exact request (and active Skills).\n" +
+        "2. Extract overlapping consensus points and preserve unique edge cases or concrete code/visual details caught by individual drafts.\n" +
+        "3. Detect and eliminate errors, hallucinations, filler, broken JS syntax, and contradictions (weigh higher-scored drafts and verified sources more heavily when drafts conflict).\n" +
+        "4. Synthesize and improve into ONE clean, direct, cohesive final response. Never mention the drafts, panel, judge, or other models.\n" +
+        "5. Do not generate unnecessary files, PDFs, images, audio, or video unless the user explicitly requested them." +
+        thinkJudgeNote +
+        judgeBp +
+        styleInstruction(style);
+    const judgeUser = isFastFusion
+      ? `Latest user request:\n${lastUser}\n\nCandidate drafts:\n${draftText}\n\nWrite the single cleanest, accurate final answer.`
+      : `Conversation context:\n${convo}\n\nLatest user request:\n${lastUser}\n\nCross-critique ranking:\n${critiqueNote}\n\nIndependent candidate drafts:\n${draftText}\n\nSynthesize the single best, improved final answer for the latest user request.`;
+    const latestImgs = extractUserImages(messages);
+    const judgeUserContent = latestImgs.length ? [{ type: "text", text: judgeUser }, ...latestImgs] : judgeUser;
 
     let finalText = "";
     let judgeMs = 0;
@@ -965,32 +1429,40 @@ export function createRouter({ store, secure }) {
     let judgeError = "";
     const wantsStream = Boolean(stream && typeof onDelta === "function");
     let streamed = 0;
+    let streamedBuf = "";
     const judgeQueue = [judge, ...backupJudges];
+    const judgeMaxTokens = Number(max_tokens) || (isFastFusion ? 1000 : pageMode || plan?.visionCode || chatMode === "think" ? 8192 : 2400);
+    const judgeTimeoutMs = isFastFusion ? Math.min(20000, st.settings.requestTimeoutMs || 20000) : Math.min(65000, st.settings.requestTimeoutMs || 65000);
     onEvent?.({ type: "judge-start", model: judge.remoteId, provider: judge.provider.name, modelKey: judge.key });
 
     for (let ji = 0; ji < judgeQueue.length; ji++) {
       const jc = judgeQueue[ji];
       judge = jc;
+      let attemptStreamBuf = "";
       try {
         const res = await attemptCandidate(
           jc,
         {
           messages: [
             { role: "system", content: judgeSystem },
-            { role: "user", content: judgeUser },
+            { role: "user", content: judgeUserContent },
           ],
           stream: wantsStream,
           temperature: temperature ?? 0.3,
-          max_tokens: Number(max_tokens) || (pageMode ? 4096 : 1600),
-          timeoutMs: st.settings.requestTimeoutMs,
+          max_tokens: judgeMaxTokens,
+          timeoutMs: judgeTimeoutMs,
         },
         {
           signal,
           trace,
           onDelta: wantsStream
             ? (t) => {
-                streamed += t.length;
-                onDelta(t);
+                attemptStreamBuf += t;
+                if (streamed === 0 || attemptStreamBuf.length > streamedBuf.length) {
+                  streamed += t.length;
+                  streamedBuf += t;
+                  onDelta(t);
+                }
               }
             : undefined,
         },
@@ -1001,25 +1473,50 @@ export function createRouter({ store, secure }) {
         judgeKeyLabel = res.keyLabel;
         judgeFailed = false;
         judgeError = "";
+        if (streamed > 0 && attemptStreamBuf !== streamedBuf) {
+          onEvent?.({ type: "replace", text: finalText });
+        }
         break;
       } catch (e) {
         if (e?.name === "AbortError" || signal?.aborted) throw e;
         judgeFailed = true;
         judgeError = truncate(e?.message || "Judge failed", 200);
-        // Tokens already went to the client: stop and keep that partial answer.
-        if (streamed > 0) break;
-        // Auto mode: try the next backup judge before giving up on synthesis.
+        // Only keep an already-streamed partial response if it is genuinely substantial and complete;
+        // otherwise continue to backup judges or best-draft fallback and send a clean replacement.
+        const looksCompleteStream =
+          attemptStreamBuf.trim().length >= 250 &&
+          (!pageMode || /<\/html>/i.test(attemptStreamBuf));
+        if (looksCompleteStream) {
+          finalText = attemptStreamBuf;
+          break;
+        }
         if (ji < judgeQueue.length - 1) continue;
-        // Fall back to the strongest draft; stream it to the client if nothing was sent yet.
-        const best = okDrafts.slice().sort((a, b) => scoreModel(panel[a.index].model).score - scoreModel(panel[b.index].model).score)[0];
+        // Fall back to the strongest deliverable draft (prioritizing complete HTML/code when expected, then rating & reliability).
+        const scoreFallbackDraft = (d) => {
+          const txt = String(d.content || "");
+          const hasHtml = /<!doctype\s+html|<html[\s>]|```html/i.test(txt) && /<\/html>/i.test(txt);
+          const hasCodeFence = /```[\s\S]+```/.test(txt);
+          const cleanLen = txt.replace(/<think>[\s\S]*?<\/think>/gi, "").trim().length;
+          const baseRating = (plan?.panelRatings?.[d.modelKey] ?? scoreModel(panel[d.index].model).score) * (statsFor(d.modelKey).rel || 0.8);
+          return (
+            (pageMode || plan?.task === "code" ? (hasHtml ? 2000 : hasCodeFence ? 600 : 0) : 0) +
+            Math.min(cleanLen, 16000) / 40 +
+            baseRating
+          );
+        };
+        const best = okDrafts.slice().sort((a, b) => scoreFallbackDraft(b) - scoreFallbackDraft(a))[0];
         finalText = best.content;
         judge = panel[best.index];
-        if (wantsStream && streamed === 0) {
-          for (const piece of finalText.match(/.{1,18}(?:\s|$)|.{1,18}/gs) || [finalText]) {
-            if (signal?.aborted) throw abortError();
-            await sleep(2, signal);
-            streamed += piece.length;
-            onDelta(piece);
+        if (wantsStream) {
+          if (streamed > 0) {
+            onEvent?.({ type: "replace", text: finalText });
+          } else {
+            for (const piece of finalText.match(/.{1,18}(?:\s|$)|.{1,18}/gs) || [finalText]) {
+              if (signal?.aborted) throw abortError();
+              await sleep(2, signal);
+              streamed += piece.length;
+              onDelta(piece);
+            }
           }
         }
       }
@@ -1043,6 +1540,7 @@ export function createRouter({ store, secure }) {
     const judgeScore = scoreModel(judge.model);
     const fusionPublic = {
       strategy: "synthesize",
+      fusionMode: isFastFusion ? "fast" : "complex",
       quorum,
       panel: drafts.map((d) => ({
         index: d.index,
@@ -1126,10 +1624,286 @@ export function createRouter({ store, secure }) {
     return { response, meta };
   }
 
+  /* ----------------------------- Visual Blueprint & Self-Refinement ----------------------------- */
+
+  function extractUserImages(messages) {
+    const lastUsr = [...(messages || [])].reverse().find((m) => m?.role === "user");
+    if (!Array.isArray(lastUsr?.content)) return [];
+    return lastUsr.content.filter((p) => p && (p.type === "image_url" || p.type === "image") && (p.image_url?.url || p.url));
+  }
+
+  /**
+   * Inspect an attached image with the strongest healthy vision model first so:
+   * - code replication gets an exact Visual Blueprint (medium, palette, counts, small focal objects)
+   * - image generation gets an expanded standalone visual prompt referencing the uploaded image
+   */
+  async function inspectImageBlueprint(messages, { mode = "code", userText = "", signal, onEvent } = {}) {
+    const imgs = extractUserImages(messages);
+    if (!imgs.length) return null;
+    const expectedSize = getImageDimensions(imgs[0]?.image_url?.url || imgs[0]?.url);
+    const st = state();
+    const allVision = ratedCandidates("vision").filter((c) => modelVision(c.model));
+    const cands = allVision.filter((c) => !looksDead(c.stats, c.model));
+    const pool = (cands.length ? cands : allVision).slice(0, 6);
+    if (!pool.length) return null;
+
+    onEvent?.({
+      type: "stage",
+      key: "inspect",
+      label: mode === "image" ? "Analyzing reference image" : "Inspecting visual blueprint",
+      detail: `${pool[0].remoteId}${expectedSize ? ` · ${expectedSize.width}×${expectedSize.height}` : ""}`,
+    });
+
+    const dimNote = expectedSize ? `\nEXACT SOURCE DIMENSIONS: ${expectedSize.width}x${expectedSize.height} pixels.` : "";
+    const sysPrompt =
+      mode === "image"
+        ? "You are a visual prompt engineer. Study every square millimeter of the attached image (including small objects in the center and any character/ASCII/Braille/pixel-art texture) and write ONE rich standalone image-generation prompt recreating the exact subject count, positions, small focal center object, colors, medium/art style (such as ASCII/Braille text art vs pixel art), lighting, and mood, incorporating any user edits requested. Reply with ONLY the prompt text (under 140 words)."
+        : "You are a meticulous visual-to-code inspector. Zoom in mentally on EVERY part of the attached image — including ASCII/Braille/glyph characters inside pixel tiles, normalized coordinates (x%, y%), facing angles, small center objects, and subtle motion cues — so coders replicate the EXACT image faithfully." +
+          dimNote +
+          "\nReply concisely using ONLY these exact keys:\n" +
+          "DIMENSIONS: exact width x height in pixels (match source dimensions)\n" +
+          "MEDIUM: exact rendering medium (e.g. colored square ASCII/Braille character tiles on dark water grid where every cell draws a glyph like .:;=+*#@i⠤⣿ inside a tinted tile; never smooth arcs) and background texture\n" +
+          "PALETTE: exact background hex/tone and every distinct subject/accent hex color\n" +
+          "LAYOUT & OBJECTS: exact top-to-bottom and center inventory with normalized positions (x%, y%), counts, facing angles, fins/tails/notches, and specifically what small object/character sits inside/on top of the central element\n" +
+          "MUST_INCLUDE: comma-separated list of 4-8 short focal noun phrases that must appear (include 'ascii glyph tiles' if character art, all creatures, flowers, and center object)\n" +
+          "CAPTION_TEXT: any visible text at bottom/edges or 'none'\n" +
+          "MOTION: subtle organic swimming/undulation, drifting background particles, gentle bobbing, and ripple physics fitting the scene";
+
+    const usrText =
+      mode === "image"
+        ? `User request: ${userText || "Generate the same image."}\nWrite the standalone recreation prompt.`
+        : `User request: ${userText || "Replicate this image in live animated HTML/CSS/JS code."}${dimNote}\nList every detail accurately.`;
+
+    for (const cand of pool) {
+      if (signal?.aborted) throw abortError();
+      try {
+        const res = await attemptCandidate(
+          cand,
+          {
+            messages: [
+              { role: "system", content: sysPrompt },
+              { role: "user", content: [{ type: "text", text: usrText }, ...imgs] },
+            ],
+            stream: false,
+            temperature: 0.2,
+            max_tokens: mode === "image" ? 2200 : 2800,
+            timeoutMs: cand.provider.type === "cloudflare" ? 18000 : Math.min(25000, st.settings.requestTimeoutMs || 25000),
+          },
+          { signal, trace: [] },
+        );
+        const text = String(res.text || "").trim();
+        if (text) {
+          onEvent?.({
+            type: "stage",
+            key: "inspect-done",
+            label: mode === "image" ? "Reference prompt ready" : "Visual blueprint ready",
+            detail: cand.remoteId,
+          });
+          return { text, expectedSize, model: res.remoteId, provider: res.provider.name, ms: res.ms, usage: res.usage };
+        }
+      } catch (e) {
+        if (e?.name === "AbortError" || signal?.aborted) throw e?.name === "AbortError" ? e : abortError();
+      }
+    }
+    return expectedSize ? { text: "", expectedSize, model: "", provider: "", ms: 0, usage: null } : null;
+  }
+
+  /**
+   * Audit an image-to-code HTML response for JS errors, animation loops, exact dimensions,
+   * preview scaling, genuine ASCII/glyph tile fidelity, and missing blueprint focal objects,
+   * running cross-model critique & self-refinement across diverse healthy vision/code models.
+   */
+  async function verifyAndRefineHtml({ messages, replyText, blueprintText = "", userText = "", expectedSize = null, rankedVision = [], draftModelKey = "", signal, onEvent, trace }) {
+    let bestReply = replyText;
+    let bestAudit = auditHtmlReplication(bestReply, blueprintText, { userText, expectedSize });
+    const draftIsLite = /\b(?:flash-?lite|lite|mini|nano)\b/i.test(draftModelKey || "");
+    const draftCand = (rankedVision || []).find((c) => c.key === draftModelKey || c.remoteId === draftModelKey) || ratedCandidates("code").find((c) => c.key === draftModelKey || c.remoteId === draftModelKey);
+    const draftIsNonVision = Boolean(bestAudit.html && draftCand && !modelVision(draftCand.model));
+    const needsQualityUpgrade = Boolean(bestAudit.html && ((draftIsLite && bestAudit.html.length < 7500) || bestAudit.html.length < 5200));
+
+    const imgs = extractUserImages(messages);
+    const dimHint = expectedSize || getImageDimensions(imgs[0]?.image_url?.url || imgs[0]?.url);
+    const nonLiteVis = (rankedVision || []).filter((c) => !looksDead(c.stats, c.model) && !/\b(?:flash-?lite|lite|mini|nano)\b/i.test(c.remoteId));
+    const otherVis = (rankedVision || []).filter((c) => !looksDead(c.stats, c.model) && c.key !== draftModelKey && c.remoteId !== draftModelKey);
+    const codeStrong = ratedCandidates("code").filter((c) => !looksDead(c.stats, c.model) && !/\b(?:flash-?lite|lite|mini|nano)\b/i.test(c.remoteId) && c.key !== draftModelKey && c.remoteId !== draftModelKey);
+    const fixPool = [...nonLiteVis, ...codeStrong, ...otherVis, ...(rankedVision || [])]
+      .filter((c, i, arr) => c && arr.findIndex((x) => x.key === c.key) === i)
+      .slice(0, 8);
+
+    // Cross-model visual check: when a text-only coder or lite vision model drafted the HTML, let a stronger Vision model inspect the code vs the original image for spatial/palette/anatomy errors.
+    let visionCritiqueIssues = [];
+    if (bestAudit.ok && !needsQualityUpgrade && (draftIsNonVision || draftIsLite) && imgs.length) {
+      const critic = nonLiteVis.find((c) => c.key !== draftCand?.key) || otherVis[0];
+      if (critic) {
+        onEvent?.({ type: "stage", key: "verify", label: "Visual comparison check", detail: critic.remoteId });
+        try {
+          const critiqueRes = await attemptCandidate(
+            critic,
+            {
+              messages: [
+                {
+                  role: "system",
+                  content:
+                    "Compare the attached reference image against the HTML5 canvas code below. Check strictly for visible visual bugs: wrong aspect/size, confetti noise instead of smooth patches, stiff/untapered fish bodies, missing forked tails or pectoral fins, fish colliding into center object instead of orbiting, missing lily pad V-notches, missing lotus flowers, center object hidden behind pad (`if (!color)`), or tile-grid alignment bugs (checks like `relY===2` or `<2` failing on `col*TILE`). Reply with ONLY 'OK' if faithful, or 'FIX:\\n- ...' listing up to 4 concrete visual bugs.",
+                },
+                {
+                  role: "user",
+                  content: [
+                    { type: "text", text: `Reference Blueprint:\n${blueprintText || "(none)"}\n\nGenerated HTML:\n\`\`\`html\n${truncate(bestAudit.html, 12500)}\n\`\`\`` },
+                    ...imgs,
+                  ],
+                },
+              ],
+              stream: false,
+              temperature: 0.1,
+              max_tokens: 900,
+              timeoutMs: 25000,
+            },
+            { signal, trace },
+          );
+          const cText = String(critiqueRes.text || "").trim();
+          if (/\bFIX\s*:/i.test(cText) && !/^OK\b/i.test(cText)) {
+            visionCritiqueIssues = cText
+              .replace(/^[\s\S]*?\bFIX\s*:\s*/i, "")
+              .split(/\n+/)
+              .map((l) => l.replace(/^[-*\d.)\s]+/, "").trim())
+              .filter((l) => l.length > 8)
+              .slice(0, 4);
+          }
+        } catch (e) {
+          if (e?.name === "AbortError" || signal?.aborted) throw e?.name === "AbortError" ? e : abortError();
+        }
+      }
+    }
+
+    if (bestAudit.ok && !needsQualityUpgrade && !visionCritiqueIssues.length) {
+      onEvent?.({ type: "stage", key: "verify", label: "Verified live preview", detail: "Syntax, layout & blueprint passed" });
+      return { content: bestReply, refined: false, audit: bestAudit };
+    }
+
+    if (!fixPool.length) {
+      return { content: bestReply, refined: false, audit: bestAudit };
+    }
+
+    const reasonList = [...bestAudit.issues, ...visionCritiqueIssues];
+    if (needsQualityUpgrade && !reasonList.length) {
+      reasonList.push("Upgrade geometric detail, ASCII/Unicode glyph-tile fidelity, organic swimming motion, and visual match to the attached image.");
+    }
+    onEvent?.({
+      type: "stage",
+      key: "verify",
+      label: "Refining live preview",
+      detail: reasonList.slice(0, 2).join(" · "),
+    });
+
+    const st = state();
+    let refinedAny = false;
+    let totalUsage = null;
+    let finalModel = "";
+    let finalProvider = "";
+
+    let successfulFixes = 0;
+    for (let round = 0; round < fixPool.length && successfulFixes < 2; round++) {
+      if (bestAudit.ok && !needsQualityUpgrade && !visionCritiqueIssues.length) break;
+      const cand = fixPool[round];
+      if (signal?.aborted) throw abortError();
+      const issueList = reasonList.map((it, idx) => `${idx + 1}. ${it}`).join("\n");
+      const draftSnippet = truncate(bestAudit.html || bestReply || "", 13500);
+      const sizeRule = dimHint ? `- Canvas internal size MUST match ${dimHint.width}×${dimHint.height} (\`<canvas width="${dimHint.width}" height="${dimHint.height}">\`) with responsive CSS containment so it never clips in a 340px pane.\n` : "";
+      const fixPrompt =
+        "Critique and rebuild/fix the HTML5 canvas replication below so it matches the attached image" +
+        (blueprintText ? " and Visual Blueprint" : "") +
+        " closely in size, composition, ASCII character-tile rendering, and organic animation.\n\nProblems to solve:\n" +
+        issueList +
+        (blueprintText ? `\n\nVisual Blueprint:\n${blueprintText}` : "") +
+        "\n\nStrict implementation requirements:\n" +
+        "- Output ONE complete, self-contained `<!doctype html>...</html>` inside a single ```html fenced block.\n" +
+        sizeRule +
+        "- CSS: `html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; display: grid; place-items: center; }` and `canvas { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }`.\n" +
+        "- For ASCII / Unicode / Braille art: rasterize fish, lily pads, flowers, and the center object onto a crisp monospace tile grid drawing tinted dark-framed square cells (`fillRect` cell + 1px gap) stamped with contrasting density ASCII glyphs via `ctx.fillText(ch, ...)` from a deterministic `(col, row)` hash + shading ramp (never bare floating chars, never `Math.random()` inside glyph selection, never plain `ctx.arc` circles). Center overlays (toaster/lotus) MUST overwrite pad colors, never sit inside `if (!color)` after pads, and must test geometry in tile/cell units rather than exact non-multiple pixel offsets.\n" +
+        "- Seed water speckles/particles once at init, initialize fish spine segments trailing behind their head along `-headingAngle`, propagate IK with `prev - Math.cos(atan2(prev - seg)) * segLen` (never inverted sign), keep uniform variable casing (`canvas`/`ctx`), and paint frame 0 immediately without returning early inside `requestAnimationFrame(loop)`.\n" +
+        "- Place any `<options>{...}</options>` tag ONLY after the closing ``` fence, never inside HTML/JS.\n\nCurrent draft to fix & elevate:\n```html\n" +
+        draftSnippet +
+        "\n```";
+
+      try {
+        const res = await attemptCandidate(
+          cand,
+          {
+            messages: [
+              { role: "system", content: "You are a senior creative graphics & ASCII shader engineer upgrading an HTML5 replication to faithfully match the reference image and blueprint." },
+              { role: "user", content: imgs.length && modelVision(cand.model) ? [{ type: "text", text: fixPrompt }, ...imgs] : fixPrompt },
+            ],
+            stream: false,
+            temperature: 0.25,
+            max_tokens: 12000,
+            timeoutMs: Math.min(75000, Math.max(60000, st.settings.requestTimeoutMs || 75000)),
+          },
+          { signal, trace },
+        );
+        successfulFixes++;
+        const nextAudit = auditHtmlReplication(res.text, blueprintText, { userText, expectedSize: dimHint });
+        const fixedVisionCritique = visionCritiqueIssues.length > 0 && nextAudit.ok && nextAudit.html.length >= Math.floor((bestAudit.html?.length || 0) * 0.85);
+        const expandedFromStub = bestAudit.html && nextAudit.issues.length <= bestAudit.issues.length && nextAudit.html.length > bestAudit.html.length + 1500 && (draftIsLite || bestAudit.html.length < 6200 || nextAudit.ok);
+        const strictlyBetter =
+          nextAudit.html &&
+          (!bestAudit.html ||
+            nextAudit.issues.length < bestAudit.issues.length ||
+            (nextAudit.ok && !bestAudit.ok) ||
+            (nextAudit.issues.length === bestAudit.issues.length && nextAudit.charArtQuality === "grid" && bestAudit.charArtQuality !== "grid") ||
+            fixedVisionCritique ||
+            expandedFromStub ||
+            (nextAudit.ok && bestAudit.ok && nextAudit.html.length > bestAudit.html.length + 1200));
+        if (strictlyBetter) {
+          bestReply = res.text;
+          bestAudit = nextAudit;
+          visionCritiqueIssues = [];
+          refinedAny = true;
+          finalModel = res.remoteId;
+          finalProvider = res.provider.name;
+          if (res.usage) {
+            totalUsage = {
+              prompt_tokens: (totalUsage?.prompt_tokens || 0) + (res.usage.prompt_tokens || 0),
+              completion_tokens: (totalUsage?.completion_tokens || 0) + (res.usage.completion_tokens || 0),
+              total_tokens: (totalUsage?.total_tokens || 0) + (res.usage.total_tokens || 0),
+            };
+          }
+          onEvent?.({ type: "replace", text: res.text });
+          if (nextAudit.ok && !needsQualityUpgrade) break;
+          if (nextAudit.ok && nextAudit.html.length >= 7500) break;
+        }
+      } catch (e) {
+        if (e?.name === "AbortError" || signal?.aborted) throw e?.name === "AbortError" ? e : abortError();
+      }
+    }
+
+    if (refinedAny) {
+      onEvent?.({
+        type: "stage",
+        key: "verify-done",
+        label: bestAudit.ok ? "Verified refined preview" : "Improved preview",
+        detail: finalModel,
+      });
+    }
+    return { content: bestReply, refined: refinedAny, audit: bestAudit, usage: totalUsage, model: finalModel, provider: finalProvider };
+  }
+
   /* ----------------------------- Auto: task routing by ratings ----------------------------- */
 
   function candPlanItem(c, dim) {
-    return { key: c.key, model: c.remoteId, provider: c.provider.name, providerId: c.provider.id, rating: c.rating[dim], score: Math.round((c.ts ?? 0) * 100) };
+    const r = c.rating || ratingsFor(c.model);
+    return {
+      key: c.key,
+      model: c.remoteId,
+      family: modelFamily(c.remoteId),
+      provider: c.provider.name,
+      providerId: c.provider.id,
+      rating: r ? (r[dim] ?? 0) : 0,
+      score: Math.round((c.ts ?? 0) * 100),
+      exploration: !!c.exploration,
+      isGem: !!r?.isGem,
+      neverUse: !!r?.neverUse,
+    };
   }
 
   /**
@@ -1138,11 +1912,15 @@ export function createRouter({ store, secure }) {
    * up to 3 backups, and fuses the best other models with the decision model
    * as judge. If no model can do the task, it says so instead of guessing.
    */
-  async function runAuto({ messages, stream, onDelta, onEvent, style, temperature, max_tokens, top_p, tools, tool_choice, response_format, fusion: fusionOverride, signal, endpoint = "/v1", silent = false, web = null }) {
+  async function runAuto({ chatId = "", messages, stream, onDelta, onEvent, style, temperature, max_tokens, top_p, tools, tool_choice, response_format, fusion: fusionOverride, signal, endpoint = "/v1", silent = false, web = null, allowAutoMedia = true, chatMode = "chat" }) {
     const st = state();
     const t0 = Date.now();
     const baseMessages = addStyle(messages, style);
-    const autoCfg = { fusion: st.settings.auto?.fusion !== false, backups: clamp(Math.round(Number(st.settings.auto?.backups ?? 3)), 0, 6) };
+    const autoCfg = {
+      fusion: st.settings.auto?.fusion !== false,
+      backups: clamp(Math.round(Number(st.settings.auto?.backups ?? 3)), 0, 3),
+      maxParallel: clamp(Math.round(Number(st.settings.auto?.maxParallel ?? 20)), 1, 20),
+    };
     // Task focus from the API page: all (decision model picks), or one fixed task.
     const focus = TASK_FOCUS_IDS.includes(st.settings.auto?.task) ? st.settings.auto.task : "all";
     let taskInfo;
@@ -1150,6 +1928,17 @@ export function createRouter({ store, secure }) {
     if (focus === "all") {
       taskInfo = await classifyTask(baseMessages, { signal });
       task = taskInfo.task;
+      if (!allowAutoMedia && task === "image") {
+        const lastUsr = [...(baseMessages || [])].reverse().find((m) => m.role === "user");
+        const hasImgAttached = Array.isArray(lastUsr?.content) && lastUsr.content.some((p) => p && (p.type === "image_url" || p.type === "image"));
+        if (hasImgAttached) {
+          task = "vision";
+          taskInfo = { ...taskInfo, task: "vision", dim: "vision", wantsCode: true, reason: "Code/recreate from attached image" };
+        } else {
+          task = "chat";
+          taskInfo = { ...taskInfo, task: "chat", dim: "chat", reason: "Text answer (explicit media mode required)" };
+        }
+      }
     } else {
       task = focus;
       const f = TASK_FOCUS.find((x) => x.id === focus);
@@ -1160,7 +1949,7 @@ export function createRouter({ store, secure }) {
     const wantsStream = Boolean(stream && typeof onDelta === "function");
 
     /* ----- image task: generate a real image with the best image model ----- */
-    if (task === "image") {
+    if (task === "image" && allowAutoMedia) {
       const imgs = readyCandidates({ kind: "image" })
         .map((c) => {
           const stats = statsFor(c.key);
@@ -1176,8 +1965,10 @@ export function createRouter({ store, secure }) {
       }
       const lastUser = [...(messages || [])].reverse().find((m) => m.role === "user");
       const rawPrompt = flattenContent(lastUser?.content ?? "").trim();
-      const prompt =
+      const basePrompt =
         rawPrompt.replace(/^\s*(please\s+)?(create|generate|make|draw|render|design|paint|produce|show me|give me)\b[^:.\n]{0,40}?\b(image|picture|photo|illustration|artwork|poster|logo|wallpaper|painting)\b(\s+of|\s+showing|\s+with|\s*:)?\s*/i, "").trim() || rawPrompt;
+      const expanded = await inspectImageBlueprint(messages, { mode: "image", userText: rawPrompt, signal, onEvent });
+      const prompt = expanded?.text ? expanded.text : basePrompt;
       const primary = imgs[0];
       const backups = imgs.slice(1, 1 + autoCfg.backups);
       onEvent?.({ type: "plan", task: "image", dim, taskInfo, primary: candPlanItem(primary, "img"), judge: null, panel: [], backups: backups.map((c) => candPlanItem(c, "img")), fusion: false });
@@ -1195,7 +1986,8 @@ export function createRouter({ store, secure }) {
       const img = result.images[0];
       const chosen = imgs.find((c) => c.key === result.meta.modelKey) || primary;
       const altText = truncate(prompt.replace(/[\[\]\\\n]/g, " "), 80);
-      const content = `Here is the image I made for you.\n\n![${altText}](${img.url})\n\n${img.width}×${img.height} · ${result.meta.model} (${result.meta.provider}) · task IMAGE · mark ${chosen.rating.img}`;
+      const refNote = expanded?.model ? ` · vision prompt by ${expanded.model}` : "";
+      const content = `Here is the image I made for you.\n\n![${altText}](${img.url})\n\n${img.width}×${img.height} · ${result.meta.model} (${result.meta.provider}) · task IMAGE · mark ${chosen.rating.img}${refNote}`;
       const usage = { prompt_tokens: estimateTokens(rawPrompt), completion_tokens: estimateTokens(content), total_tokens: estimateTokens(rawPrompt) + estimateTokens(content) };
       const id = "chatcmpl-" + crypto.randomBytes(8).toString("hex");
       const autoPublic = { task: "image", taskInfo, focus, judge: null, panel: [], backups: backups.map((c) => candPlanItem(c, "img")), fusion: false };
@@ -1250,24 +2042,38 @@ export function createRouter({ store, secure }) {
     }
 
     /* ----- text tasks: fastest | vision | code | long | chat ----- */
+    const lastUserMsg = [...(baseMessages || [])].reverse().find((m) => m.role === "user");
+    const hasAttachedImg = Array.isArray(lastUserMsg?.content) && lastUserMsg.content.some((p) => p && (p.type === "image_url" || p.type === "image"));
+    const visionNeedsCode = Boolean(
+      task === "vision" &&
+        (taskInfo?.wantsCode ||
+          /\b(code|cod|html|htlm|css|js|javascript|typescript|canvas|svg|script|animat\w*|replicat\w*|recreat\w*|simulat\w*|live\s*(?:preview|view|anim\w*)|build|web ?page)\b/i.test(
+            flattenContent(lastUserMsg?.content ?? ""),
+          )),
+    );
     let ranked;
     if (task === "fastest") {
       ranked = readyCandidates({ kind: "chat" })
+        .filter((c) => !isDecisionSpecialist(c.remoteId) && !isNonChatModel(c.remoteId))
         .map((c) => {
           const stats = statsFor(c.key);
           const rating = ratingsFor(c.model);
-          return { ...c, rating, stats, ts: strategyScore(c.model, "fastest") };
+          const proven = stats.ok > 0 && (!stats.lastErrorAt || stats.lastOkAt >= stats.lastErrorAt);
+          const fastBonus = proven ? 0.22 : stats.calls === 0 && /(flash|instant|fast|20b|26b|27b|32b|70b|scout)/i.test(c.remoteId) ? 0.06 : 0;
+          return { ...c, rating, stats, ts: strategyScore(c.model, "fastest") + fastBonus };
         })
-        .sort((a, b) => Number(looksDead(a.stats)) - Number(looksDead(b.stats)) || b.ts - a.ts || (a.stats.emaMs ?? 1500) - (b.stats.emaMs ?? 1500) || a.key.localeCompare(b.key));
+        .sort((a, b) => Number(looksDead(a.stats, a.model)) - Number(looksDead(b.stats, b.model)) || b.ts - a.ts || (a.stats.emaMs ?? 1500) - (b.stats.emaMs ?? 1500) || a.key.localeCompare(b.key));
     } else if (task === "vision") {
       ranked = readyCandidates({ kind: "chat" })
         .filter((c) => modelVision(c.model))
         .map((c) => {
           const stats = statsFor(c.key);
           const rating = ratingsFor(c.model);
-          return { ...c, rating, stats, ts: taskScore(c.model, "vision", stats) };
+          const visTs = taskScore(c.model, "vision", stats);
+          const ts = visionNeedsCode ? visTs * 0.58 + taskScore(c.model, "code", stats) * 0.42 : visTs;
+          return { ...c, rating, stats, ts };
         })
-        .sort((a, b) => Number(looksDead(a.stats)) - Number(looksDead(b.stats)) || b.ts - a.ts || (b.rating.vision ?? 0) - (a.rating.vision ?? 0) || (a.model.priority ?? 100) - (b.model.priority ?? 100) || a.key.localeCompare(b.key));
+        .sort((a, b) => Number(looksDead(a.stats, a.model)) - Number(looksDead(b.stats, b.model)) || b.ts - a.ts || (b.rating.vision ?? 0) - (a.rating.vision ?? 0) || (a.model.priority ?? 100) - (b.model.priority ?? 100) || a.key.localeCompare(b.key));
     } else {
       ranked = ratedCandidates(task);
     }
@@ -1282,37 +2088,210 @@ export function createRouter({ store, secure }) {
       }
       throw new HttpError(503, `No chat model is ready for task "${task}". ${note ? `Blocked: ${note}.` : "Add a provider key or enable the Demo provider."}`, "no_model_for_task", { task, blocked: note || undefined });
     }
+    // Visual replication: compact older stale HTML iterations from multi-turn history, extract Visual Blueprint + source pixel dimensions, so coders refine the latest draft cleanly without blowing TPM limits.
+    let blueprint = null;
+    let workingMessages = baseMessages;
+    const rawUserPrompt = flattenContent(lastUserMsg?.content ?? "");
+    const attachedSize = hasAttachedImg ? getImageDimensions(extractUserImages(baseMessages)[0]?.image_url?.url || extractUserImages(baseMessages)[0]?.url) : null;
+    if (visionNeedsCode || task === "code" || chatMode === "think") {
+      let lastAsstIdx = -1;
+      for (let mi = workingMessages.length - 1; mi >= 0; mi--) {
+        if (workingMessages[mi]?.role === "assistant") { lastAsstIdx = mi; break; }
+      }
+      if (lastAsstIdx > 0) {
+        workingMessages = workingMessages.map((m, idx) => {
+          if (m?.role !== "assistant" || idx === lastAsstIdx) return m;
+          const txt = flattenContent(m.content);
+          if (txt.length > 1800 && /<!doctype\s+html|<html[\s>]|```html/i.test(txt)) {
+            return { ...m, content: "[Earlier HTML iteration omitted — use the latest HTML draft and newest user critique.]" };
+          }
+          return m;
+        });
+      }
+    }
+    if (task === "vision" && visionNeedsCode && hasAttachedImg) {
+      blueprint = await inspectImageBlueprint(workingMessages, { mode: "code", userText: rawUserPrompt, signal, onEvent });
+      const bpSize = blueprint?.expectedSize || attachedSize;
+      if (blueprint?.text) {
+        workingMessages = appendSystem(
+          workingMessages,
+          `Verified Visual Blueprint (inspected by ${blueprint.model}):\n${blueprint.text}` +
+            (bpSize ? `\nEXACT IMAGE CANVAS SIZE: width="${bpSize.width}" height="${bpSize.height}" px.` : "") +
+            `\n\nImplement EVERY listed object, center focal element, exact size, colors, ASCII/Braille tile grid, and organic motion faithfully in responsive runnable HTML/CSS/JS.`,
+        );
+      } else if (bpSize) {
+        workingMessages = appendSystem(
+          workingMessages,
+          `EXACT IMAGE CANVAS SIZE: width="${bpSize.width}" height="${bpSize.height}" px (maintain this exact resolution and aspect ratio with responsive CSS fit).`,
+        );
+      }
+    }
     const primary = ranked[0];
     const decisionCand = decisionCandidate();
     const fusionCfg = st.settings.fusion || {};
+    const lastUserRaw = flattenContent([...(workingMessages || [])].reverse().find((m) => m.role === "user")?.content ?? "")
+      .replace(/\n\n--- (?:Website content|Web search results)[\s\S]*$/i, "")
+      .trim();
+    const complexity = taskInfo?.complexity || (task === "long" ? "complex" : (task === "fastest" || (task === "chat" && lastUserRaw.length < 110)) ? "simple" : "moderate");
+    const isSimple = chatMode !== "think" && complexity === "simple" && task === "chat";
+    // Decision mode routes fast vs complex dynamically:
+    // - Simple chat lookups → single fast healthy non-reasoning model.
+    // - Fastest + auto.fusion on → fast 2-model non-reasoning Fusion.
+    // - Think / code / long / complex / vision-code + auto.fusion on → diverse multi-model Fusion.
+    const useParallel =
+      autoCfg.fusion &&
+      (task === "fastest" || (!isSimple && (complexity === "complex" || task === "long" || task === "code" || visionNeedsCode || chatMode === "think")));
     const configuredJudge = fusionCfg.judgeModelId ? ranked.find((c) => c.key === fusionCfg.judgeModelId) : null;
-    const judge = configuredJudge || ranked.find((c) => c.key === decisionCand?.key) || primary;
-    const others = ranked.filter((c) => c.key !== judge.key);
-    const k = clamp(Math.round(Number(fusionCfg.k) || 3), 1, 6);
-    const panelCands = autoCfg.fusion ? others.slice(0, k) : [];
-    const backupsCands = (panelCands.length ? others.slice(panelCands.length) : others).slice(0, autoCfg.backups);
+    // Skip dead/EOL models and non-English tiny specialty models when picking a fast non-reasoning model.
+    const isGoodFastModel = (c) =>
+      !looksDead(c.stats, c.model) &&
+      !isDecisionSpecialist(c.remoteId) &&
+      !isNonChatModel(c.remoteId) &&
+      !c.model.reasoning &&
+      !/reasoning|think|\br1\b|pro\b|ultra|550b|405b|671b|laguna|decider/i.test(c.remoteId) &&
+      (c.rating.chat ?? 0) >= 72;
+    const fastNonReasoning = isSimple || task === "fastest"
+      ? ranked
+          .slice()
+          .filter(isGoodFastModel)
+          .sort((a, b) => {
+            const pa = a.stats.ok > 0 && (!a.stats.lastErrorAt || a.stats.lastOkAt >= a.stats.lastErrorAt) ? -1200 : 0;
+            const pb = b.stats.ok > 0 && (!b.stats.lastErrorAt || b.stats.lastOkAt >= b.stats.lastErrorAt) ? -1200 : 0;
+            return (pa + (a.stats.emaMs ?? 1500) - (a.rating.chat ?? 70) * 18) - (pb + (b.stats.emaMs ?? 1500) - (b.rating.chat ?? 70) * 18) || b.ts - a.ts;
+          })[0]
+      : null;
+    const reasoningCand = chatMode === "think"
+      ? ranked.find((c) => !looksDead(c.stats, c.model) && !isDecisionSpecialist(c.remoteId) && (c.stats.emaMs ?? 5000) < 45000 && (c.model.reasoning || /reasoning|think|r1/i.test(c.remoteId))) ||
+        ranked.find((c) => !looksDead(c.stats, c.model) && !isDecisionSpecialist(c.remoteId) && (c.model.reasoning || /reasoning|think|r1/i.test(c.remoteId)))
+      : null;
+    const judge = isSimple || (task === "fastest" && useParallel)
+      ? (fastNonReasoning || primary)
+      : task === "vision"
+        ? (configuredJudge && modelVision(configuredJudge.model) ? configuredJudge : primary)
+        : !useParallel
+          ? (reasoningCand || (configuredJudge && !looksDead(configuredJudge.stats, configuredJudge.model) ? configuredJudge : null) || primary)
+          : (reasoningCand || configuredJudge || ranked.find((c) => c.key === decisionCand?.key && !looksDead(c.stats, c.model)) || primary);
+    // For visual code replication, top coding models can always participate in backup failover even if blueprint extraction timed out.
+    const collabPool = task === "vision" && visionNeedsCode && hasAttachedImg
+      ? [...ranked, ...ratedCandidates("code").filter((c) => !ranked.some((r) => r.key === c.key))]
+      : ranked;
+    const bigPromptLen = messagesToText(workingMessages).length;
+    const skipForBigPrompt = (c) => bigPromptLen > 9000 && c.provider?.id === "prv_0825da9f94e0" && /(gpt-oss-20b|llama-3\.1-8b|allam|gemma)/i.test(c.remoteId);
+    const healthyOthers = collabPool.filter((c) => c.key !== judge.key && !looksDead(c.stats, c.model) && !isDecisionSpecialist(c.remoteId) && !skipForBigPrompt(c));
+    const others = collabPool.filter((c) => c.key !== judge.key && !isDecisionSpecialist(c.remoteId));
+    // Decision mode uses up to 3 diverse healthy panel models (+ standby slot rescue) for complex tasks, or 2 fast non-reasoning models for fast Fusion.
+    const explicitK = Number(fusionCfg.k);
+    const hasExplicitK = Number.isFinite(explicitK) && explicitK > 0;
+    const fastPanelPool = task === "fastest"
+      ? healthyOthers.filter(isGoodFastModel)
+      : [];
+    const effectiveHealthy = task === "fastest" && fastPanelPool.length >= 2 ? fastPanelPool : healthyOthers;
+    const wantParallelCount = task === "fastest"
+      ? Math.min(2, Math.max(1, effectiveHealthy.length))
+      : hasExplicitK
+        ? Math.min(autoCfg.maxParallel, Math.max(1, Math.round(explicitK)))
+        : complexity === "complex" || task === "long" || chatMode === "think"
+          ? Math.min(autoCfg.maxParallel, Math.min(3, Math.max(1, effectiveHealthy.length)))
+          : Math.min(autoCfg.maxParallel, Math.min(3, Math.max(1, effectiveHealthy.length)));
+    const panelCands = useParallel && effectiveHealthy.length ? pickDiversePanel(effectiveHealthy, wantParallelCount) : [];
+    const panelKeySet = new Set(panelCands.map((c) => c.key));
+    const standbyPoolKeys = effectiveHealthy.filter((c) => !panelKeySet.has(c.key)).slice(0, 6).map((c) => c.key);
+    const diversifyAfter = (head, list) => {
+      const out = [];
+      const seenProv = new Set(head ? [head.provider.id] : []);
+      const seenBase = new Set(head ? [`${head.provider.id}::${canonicalBaseModel(head.remoteId)}`] : []);
+      const deferred = [];
+      for (const c of list) {
+        const bk = `${c.provider.id}::${canonicalBaseModel(c.remoteId)}`;
+        if (seenBase.has(bk)) continue;
+        seenBase.add(bk);
+        if (!seenProv.has(c.provider.id)) {
+          seenProv.add(c.provider.id);
+          out.push(c);
+        } else {
+          deferred.push(c);
+        }
+      }
+      return out.concat(deferred);
+    };
+    const backupPool = healthyOthers.filter((c) => !panelKeySet.has(c.key));
+    const fallbackPool = others.filter((c) => !panelKeySet.has(c.key));
+    let backupsCands = diversifyAfter(judge, backupPool.length ? backupPool : fallbackPool).slice(0, autoCfg.backups);
+    const allowExploration = Boolean(chatId && !explorationUsedByChat.has(chatId) && autoCfg.backups >= 1);
+    let chosenExplorationCand = null;
+    if (allowExploration) {
+      const pool = readyCandidates({ kind: "chat" }).filter((c) => {
+        if (c.key === judge.key || panelKeySet.has(c.key)) return false;
+        if (looksDead(statsFor(c.key), c.model)) return false;
+        if (task === "vision" && !guessVision(c.remoteId) && !modelVision(c.model)) return false;
+        return true;
+      });
+      if (pool.length) {
+        const unexplored = pool.filter((c) => {
+          const st = statsFor(c.key);
+          const r = ratingsFor(c.model);
+          return (st.calls === 0 || r.evalScore == null) && !r.neverUse;
+        });
+        const pickPool = unexplored.length ? unexplored : pool.filter((c) => !ratingsFor(c.model).neverUse);
+        if (pickPool.length) {
+          const picked = pickPool[Math.floor(Math.random() * pickPool.length)];
+          if (picked) {
+            const r = ratingsFor(picked.model);
+            const stats = statsFor(picked.key);
+            chosenExplorationCand = {
+              ...picked,
+              rating: r,
+              stats,
+              ts: taskScore(picked.model, dim, stats),
+              exploration: true,
+            };
+            if (backupsCands.length >= autoCfg.backups) {
+              const lastIdx = backupsCands.length - 1;
+              if (lastIdx > 0 || (lastIdx === 0 && backupsCands.length === 1)) {
+                backupsCands[lastIdx] = chosenExplorationCand;
+              }
+            } else if (backupsCands.length < autoCfg.backups) {
+              backupsCands.push(chosenExplorationCand);
+            }
+          }
+        }
+      }
+    }
     const backups = backupsCands.map((c) => candPlanItem(c, dim));
+    const modeReason = isSimple
+      ? "Simple lookup — single fast healthy model"
+      : useParallel
+        ? task === "fastest"
+          ? `Fast Fusion — ${panelCands.length} fast healthy model${panelCands.length === 1 ? "" : "s"}`
+          : `Parallel ${task} — ${panelCands.length} healthy model${panelCands.length === 1 ? "" : "s"} + ${backups.length} backup${backups.length === 1 ? "" : "s"}`
+        : `Single best healthy model for ${task} + ${backups.length} backup${backups.length === 1 ? "" : "s"}`;
     const plan = {
       task,
-      taskInfo,
+      taskInfo: { ...taskInfo, complexity, reason: taskInfo.reason || modeReason },
       focus,
       judgeKey: judge.key,
       judgeRating: judge.rating[dim],
       panelRatings: Object.fromEntries(panelCands.map((c) => [c.key, c.rating[dim]])),
       backups,
       backupJudgeKeys: backupsCands.map((c) => c.key),
+      parallel: panelCands.length > 0,
+      modeReason,
+      visionCode: visionNeedsCode && hasAttachedImg,
+      blueprintText: blueprint?.text || "",
     };
     onEvent?.({
       type: "plan",
       task,
       dim,
-      taskInfo,
+      taskInfo: plan.taskInfo,
       focus,
       primary: candPlanItem(primary, dim),
       judge: candPlanItem(judge, dim),
       panel: panelCands.map((c) => candPlanItem(c, dim)),
       backups,
       fusion: panelCands.length > 0,
+      parallel: panelCands.length > 0,
+      modeReason,
       chain: [judge, ...others].slice(0, 1 + autoCfg.backups).map((c) => candPlanItem(c, dim)),
     });
 
@@ -1320,20 +2299,52 @@ export function createRouter({ store, secure }) {
     if (panelCands.length) {
       try {
         const { meta, response } = await runFusion({
-          messages: baseMessages,
+          messages: workingMessages,
           stream,
           onDelta,
           onEvent,
           style,
           temperature,
           max_tokens,
-          fusionOverride: { panel: panelCands.map((c) => c.key), judgeModelId: judge.key, k: panelCands.length, quorum: fusionOverride?.quorum ?? fusionCfg.quorum ?? 0 },
+          fusionOverride: { panel: panelCands.map((c) => c.key), standbyPool: standbyPoolKeys, judgeModelId: judge.key, k: panelCands.length, quorum: fusionOverride?.quorum ?? fusionCfg.quorum ?? 0 },
           signal,
           endpoint,
           silent,
           plan,
           web,
+          chatMode,
         });
+        if (task === "vision" && visionNeedsCode && hasAttachedImg) {
+          const vRes = await verifyAndRefineHtml({
+            messages: workingMessages,
+            replyText: response.choices[0].message.content,
+            blueprintText: blueprint?.text || "",
+            userText: rawUserPrompt,
+            expectedSize: blueprint?.expectedSize || attachedSize,
+            rankedVision: ranked,
+            draftModelKey: response.model,
+            signal,
+            onEvent,
+            trace: meta.trace,
+          });
+          if (vRes.refined && vRes.content) {
+            response.choices[0].message.content = vRes.content;
+            if (vRes.usage) {
+              response.usage.prompt_tokens = (response.usage.prompt_tokens || 0) + (vRes.usage.prompt_tokens || 0);
+              response.usage.completion_tokens = (response.usage.completion_tokens || 0) + (vRes.usage.completion_tokens || 0);
+              response.usage.total_tokens = response.usage.prompt_tokens + response.usage.completion_tokens;
+            }
+          }
+          meta.verified = vRes.audit ? { checked: true, refined: vRes.refined, ok: vRes.audit.ok, issues: vRes.audit.issues } : undefined;
+          if (blueprint?.model) meta.blueprint = { by: blueprint.model, provider: blueprint.provider };
+        }
+        if (chatId && allowExploration && chosenExplorationCand) {
+          explorationUsedByChat.add(chatId);
+          attemptCandidate(chosenExplorationCand, { messages: workingMessages.slice(-2), stream: false, max_tokens: 160, timeoutMs: 14000 })
+            .then((r) => evaluateModelWithDecision(chosenExplorationCand, { prompt: rawUserPrompt, reply: r.text, task }))
+            .catch((e) => evaluateModelWithDecision(chosenExplorationCand, { prompt: rawUserPrompt, reply: e?.message || "error", task }))
+            .catch(() => {});
+        }
         return { response, meta };
       } catch (e) {
         if (e?.name === "AbortError" || signal?.aborted) throw e?.name === "AbortError" ? e : abortError();
@@ -1341,29 +2352,77 @@ export function createRouter({ store, secure }) {
       }
     }
 
-    // Single model (primary/judge) with up to 3 backups.
-    const chain = [];
-    for (const c of [judge, ...ranked.filter((x) => x.key !== judge.key)]) {
-      if (chain.length >= 1 + autoCfg.backups) break;
-      chain.push(c);
-    }
+    // Single model (primary/judge) with up to 3 real backups diversified across providers
+    // so a single provider blip never consumes all backup slots (instant 404/EOL/zero-quota/503-overload skips don't burn backup slots).
+    const chainPool = collabPool.filter((x) => x.key !== judge.key);
+    const orderedChain = [judge, ...diversifyAfter(judge, chainPool)];
+    const maxRealAttempts = 1 + autoCfg.backups;
+    const maxTotalAttempts = Math.min(orderedChain.length, maxRealAttempts + 6);
     const trace = [];
     const errors = [];
+    const triedKeys = [];
+    let realAttempts = 0;
     let lastErr = null;
-    for (const cand of chain) {
+    for (const cand of orderedChain) {
+      if (realAttempts >= maxRealAttempts || triedKeys.length >= maxTotalAttempts) break;
       if (signal?.aborted) throw abortError();
+      triedKeys.push(cand.key);
       onEvent?.({ type: "route", provider: cand.provider.name, providerId: cand.provider.id, model: cand.remoteId, modelKey: cand.key, attempt: trace.length + 1, strategy: "auto", task });
       try {
         const result = await attemptCandidate(
           cand,
-          { messages: baseMessages, stream: wantsStream, temperature, max_tokens, top_p, tools, tool_choice, response_format, timeoutMs: st.settings.requestTimeoutMs },
+          {
+            messages: workingMessages,
+            stream: wantsStream,
+            temperature,
+            max_tokens: max_tokens || (visionNeedsCode ? 7500 : undefined),
+            top_p,
+            tools,
+            tool_choice,
+            response_format,
+            timeoutMs:
+              task === "vision" && cand.provider.type === "cloudflare"
+                ? 28000
+                : task === "vision" && visionNeedsCode
+                  ? Math.min(75000, Math.max(60000, st.settings.requestTimeoutMs || 75000))
+                  : task === "vision" && ranked.length > 1
+                    ? Math.min(35000, st.settings.requestTimeoutMs || 35000)
+                    : st.settings.requestTimeoutMs,
+          },
           { onDelta, signal, trace },
         );
+        let finalReply = result.text;
+        let verifiedInfo = null;
+        let extraUsage = null;
+        if (task === "vision" && visionNeedsCode && hasAttachedImg) {
+          const vRes = await verifyAndRefineHtml({
+            messages: workingMessages,
+            replyText: finalReply,
+            blueprintText: blueprint?.text || "",
+            userText: rawUserPrompt,
+            expectedSize: blueprint?.expectedSize || attachedSize,
+            rankedVision: ranked,
+            draftModelKey: cand.key,
+            signal,
+            onEvent,
+            trace,
+          });
+          if (vRes.refined && vRes.content) {
+            finalReply = vRes.content;
+            extraUsage = vRes.usage;
+          }
+          verifiedInfo = { checked: true, refined: !!vRes.refined, ok: !!vRes.audit?.ok, issues: vRes.audit?.issues || [] };
+        }
         const totalMs = Date.now() - t0;
-        const usage = result.usage || {
-          prompt_tokens: estimateTokens(messagesToText(baseMessages)),
+        const baseUsage = result.usage || {
+          prompt_tokens: estimateTokens(messagesToText(workingMessages)),
           completion_tokens: estimateTokens(result.text),
-          total_tokens: estimateTokens(messagesToText(baseMessages)) + estimateTokens(result.text),
+          total_tokens: estimateTokens(messagesToText(workingMessages)) + estimateTokens(result.text),
+        };
+        const usage = {
+          prompt_tokens: (baseUsage.prompt_tokens || 0) + (blueprint?.usage?.prompt_tokens || 0) + (extraUsage?.prompt_tokens || 0),
+          completion_tokens: (baseUsage.completion_tokens || 0) + (blueprint?.usage?.completion_tokens || 0) + (extraUsage?.completion_tokens || 0),
+          total_tokens: (baseUsage.total_tokens || 0) + (blueprint?.usage?.total_tokens || 0) + (extraUsage?.total_tokens || 0),
         };
         const autoPublic = { task, taskInfo, focus, judge: { model: cand.remoteId, provider: cand.provider.name, key: cand.key, rating: cand.rating[dim], fallback: cand.key !== judge.key }, panel: [], backups, fusion: false };
         const id = "chatcmpl-" + crypto.randomBytes(8).toString("hex");
@@ -1373,13 +2432,13 @@ export function createRouter({ store, secure }) {
           created: Math.floor(Date.now() / 1000),
           model: result.remoteId,
           provider: cand.provider.name,
-          choices: [{ index: 0, message: { role: "assistant", content: result.text, ...(result.tool_calls ? { tool_calls: result.tool_calls } : {}) }, finish_reason: result.finish_reason || "stop" }],
+          choices: [{ index: 0, message: { role: "assistant", content: finalReply, ...(result.tool_calls ? { tool_calls: result.tool_calls } : {}) }, finish_reason: result.finish_reason || "stop" }],
           usage,
           task,
           auto: autoPublic,
         };
         const sc = scoreModel(cand.model);
-        const note = `task ${task.toUpperCase()} → ${cand.remoteId} (${cand.provider.name}, ${dim} mark ${cand.rating[dim]})${cand.key !== judge.key ? " · backup" : ""}${trace.length > 1 ? ` · ${trace.length - 1} failover(s)` : ""} · ${autoCfg.backups} backup(s) · Auto (Ratings)`;
+        const note = `task ${task.toUpperCase()} → ${cand.remoteId} (${cand.provider.name}, ${dim} mark ${cand.rating[dim]})${cand.key !== judge.key ? " · backup" : ""}${verifiedInfo?.refined ? " · self-refined" : ""}${trace.length > 1 ? ` · ${trace.length - 1} failover(s)` : ""} · ${autoCfg.backups} backup(s) · Auto (Ratings)`;
         const meta = {
           model: result.remoteId,
           resolvedModel: result.remoteId,
@@ -1406,6 +2465,8 @@ export function createRouter({ store, secure }) {
           id,
           created: response.created,
           finishReason: response.choices[0].finish_reason,
+          ...(verifiedInfo ? { verified: verifiedInfo } : {}),
+          ...(blueprint?.model ? { blueprint: { by: blueprint.model, provider: blueprint.provider } } : {}),
           ...(web ? { web } : {}),
         };
         if (!silent) {
@@ -1430,26 +2491,53 @@ export function createRouter({ store, secure }) {
           });
           store.save();
         }
+        if (chatId && allowExploration) {
+          explorationUsedByChat.add(chatId);
+          const evalTarget = cand.exploration ? cand : chosenExplorationCand;
+          if (evalTarget) {
+            if (cand.key === evalTarget.key) {
+              evaluateModelWithDecision(evalTarget, { prompt: rawUserPrompt, reply: finalReply, task }).catch(() => {});
+            } else {
+              attemptCandidate(evalTarget, { messages: workingMessages.slice(-2), stream: false, max_tokens: 160, timeoutMs: 14000 })
+                .then((r) => evaluateModelWithDecision(evalTarget, { prompt: rawUserPrompt, reply: r.text, task }))
+                .catch((e) => evaluateModelWithDecision(evalTarget, { prompt: rawUserPrompt, reply: e?.message || "error", task }))
+                .catch(() => {});
+            }
+          }
+        }
         return { response, meta };
       } catch (err) {
         if (err?.name === "AbortError" || signal?.aborted) throw err?.name === "AbortError" ? err : abortError();
         lastErr = err;
         errors.push(`${cand.remoteId}: ${truncate(err?.message || "failed", 120)}`);
-        if (err?.streamed) break;
+        const isInstantSkip =
+          isUnavailableModelError(err) ||
+          isOverloadedModelError(err) ||
+          (err instanceof ProviderError && (err.status === 503 || err.status === 413 || (err.status === 429 && isModelScopedQuotaError(err))));
+        if (!isInstantSkip) realAttempts++;
+        if (err?.streamed) {
+          if (endpoint === "/brain") {
+            onEvent?.({ type: "replace", text: "" });
+            onEvent?.({ type: "stage", key: "failover", label: "Recovering with backup model", detail: `${cand.remoteId} stalled mid-stream` });
+            continue;
+          }
+          break;
+        }
       }
     }
     const totalMs = Date.now() - t0;
     const status = lastErr instanceof ProviderError && lastErr.status === 429 ? 429 : 502;
     if (!silent) {
-      store.addLog({ endpoint, type: "CHAT", status, ms: totalMs, model: "auto", provider: "—", trace, note: `task ${task.toUpperCase()} failed on ${chain.length} candidate(s): ${truncate(errors.join("; "), 160)}`, error: true, strategy: "auto", task });
+      store.addLog({ endpoint, type: "CHAT", status, ms: totalMs, model: "auto", provider: "—", trace, note: `task ${task.toUpperCase()} failed on ${triedKeys.length} candidate(s): ${truncate(errors.join("; "), 160)}`, error: true, strategy: "auto", task });
       store.save();
     }
-    throw new HttpError(status, `Task "${task}" failed on all ${chain.length} candidate model(s): ${errors.join("; ")}`, "task_failed", { task, tried: chain.map((c) => c.key), errors, trace });
+    throw new HttpError(status, `Task "${task}" failed on all ${triedKeys.length} candidate model(s): ${errors.join("; ")}`, "task_failed", { task, tried: triedKeys, errors, trace });
   }
 
   /* ----------------------------- Chat (normal + fusion + decision) ----------------------------- */
 
   async function runChat({
+    chatId = "",
     messages,
     model = "auto",
     stream = false,
@@ -1467,12 +2555,47 @@ export function createRouter({ store, secure }) {
     endpoint = "/v1",
     silent = false,
     webSearch = false,
+    allowAutoMedia = true,
+    chatMode = "chat",
   }) {
     const st = state();
     const t0 = Date.now();
-    // Installed skills are added to the system prompt for every chat route.
-    const skillInst = skillsInstruction(st);
-    if (skillInst) messages = appendSystem(messages, skillInst);
+    // Strip stale base64 images from older turns so multi-turn follow-ups don't re-upload MBs and time out vision providers.
+    let latestImgIdx = -1;
+    for (let i = (messages || []).length - 1; i >= 0; i--) {
+      if (Array.isArray(messages[i]?.content) && messages[i].content.some((p) => p && p.type === "image_url")) {
+        latestImgIdx = i;
+        break;
+      }
+    }
+    if (latestImgIdx >= 0) {
+      messages = messages.map((m, i) => {
+        if (!Array.isArray(m?.content)) return m;
+        let kept = 0;
+        const parts = [];
+        for (const p of m.content) {
+          if (p && p.type === "image_url") {
+            if (i === latestImgIdx && kept < 2) {
+              kept++;
+              parts.push(p);
+            } else {
+              parts.push({ type: "text", text: "[earlier image attached]" });
+            }
+          } else {
+            parts.push(p);
+          }
+        }
+        return { ...m, content: parts };
+      });
+    }
+    // Installed skills are structured into Universal Skill Sections and matched to the prompt.
+    const lastUsrPrompt = flattenContent([...(messages || [])].reverse().find((m) => m?.role === "user")?.content ?? "");
+    const guessedTask = heuristicTask(lastUsrPrompt).task;
+    const skillCtx = resolveSkillsContext(st, { userText: lastUsrPrompt, mode: chatMode, task: guessedTask });
+    if (skillCtx.text) messages = appendSystem(messages, skillCtx.text);
+    if (skillCtx.applied.length) {
+      onEvent?.({ type: "skills", items: skillCtx.applied });
+    }
     // Website access: read links in the latest user message and attach the content.
     let webInfo = null;
     try {
@@ -1485,22 +2608,29 @@ export function createRouter({ store, secure }) {
     } catch (e) {
       if (e?.name === "AbortError" || signal?.aborted) throw e?.name === "AbortError" ? e : abortError();
     }
-    // Web search: plan queries with the decision model, search, read top pages, add sources.
+    const fcProvider = st.providers.find((p) => p.enabled && p.type === "firecrawl" && (p.keys || []).some((k) => k.enabled));
+    const fcKeyObj = fcProvider?.keys?.find((k) => k.enabled);
+    const firecrawl = fcProvider && fcKeyObj ? { apiKey: keyPlain(fcProvider, fcKeyObj), baseUrl: fcProvider.baseUrl } : null;
+
+    // Web search: plan fast queries, run web + live image search in parallel, attach sources & images.
     if (webSearch) {
       try {
+        const lastUserRaw = flattenContent([...(messages || [])].reverse().find((m) => m.role === "user")?.content ?? "");
+        const fastLookup = lastUserRaw.length < 110;
         const plan = await planWebSearch(messages, { signal });
         if (plan.queries.length) {
           onEvent?.({ type: "web-plan", queries: plan.queries, reason: plan.reason, by: plan.by, source: plan.source });
-          const ctx = await withSearchContext(messages, { queries: plan.queries, planBy: plan.by, signal });
+          const ctx = await withSearchContext(messages, { queries: plan.queries, planBy: plan.by, signal, fast: fastLookup, firecrawl });
           if (ctx) {
             messages = ctx.messages;
             const info = ctx.info;
             webInfo = {
               urls: webInfo?.urls || [],
               pages: (webInfo?.pages || 0) + (info.pages || 0),
-              images: webInfo?.images || [],
               errors: [...(webInfo?.errors || []), ...(info.errors || [])],
               ...info,
+              images: info.showImages ? info.images : [],
+              showImages: !!info.showImages,
             };
             onEvent?.({ type: "web", ...info });
           }
@@ -1541,26 +2671,33 @@ export function createRouter({ store, secure }) {
     // Fusion or decision can also be requested through the `fusion` field.
     if (fusionOverride && Object.keys(fusionOverride).length && !requested) mode = "fusion";
 
+    const effectiveMaxTokens = max_tokens ?? (chatMode === "think" ? 8192 : undefined);
+
     if (mode === "fusion") {
-      return runFusion({
+      const out = await runFusion({
         messages: addStyle(messages, style),
         stream,
         onDelta,
         onEvent,
         style,
         temperature,
-        max_tokens,
+        max_tokens: effectiveMaxTokens,
         fusionOverride,
         signal,
         endpoint,
         silent,
         web: webInfo,
+        chatMode,
       });
+      if (skillCtx.applied.length && out?.meta) out.meta.skills = skillCtx.applied;
+      return out;
     }
 
     // Auto (Ratings): task router decides the task, the model, the backups, and the fusion panel.
     if (mode === "auto" && strategy === "auto") {
-      return runAuto({ messages, stream, onDelta, onEvent, style, temperature, max_tokens, top_p, tools, tool_choice, response_format, fusion: fusionOverride, signal, endpoint, silent, web: webInfo });
+      const out = await runAuto({ chatId, messages, stream, onDelta, onEvent, style, temperature, max_tokens: effectiveMaxTokens, top_p, tools, tool_choice, response_format, fusion: fusionOverride, signal, endpoint, silent, web: webInfo, allowAutoMedia, chatMode });
+      if (skillCtx.applied.length && out?.meta) out.meta.skills = skillCtx.applied;
+      return out;
     }
 
     if (mode === "decision" || (mode === "auto" && strategy === "decision")) {
@@ -1652,6 +2789,7 @@ export function createRouter({ store, secure }) {
           created: response.created,
           finishReason: response.choices[0].finish_reason,
           ...(webInfo ? { web: webInfo } : {}),
+          ...(skillCtx.applied.length ? { skills: skillCtx.applied } : {}),
         };
         if (!silent) {
           store.addLog({
@@ -2117,6 +3255,13 @@ export function createRouter({ store, secure }) {
     const keys = (p.keys || []).filter((k) => k.enabled).map((k) => ({ id: k.id, label: k.label || k.hint || "key", plain: keyPlain(p, k) }));
     if (!keys.length && p.type === "custom") keys.push({ id: "key_none", label: "no key", plain: "" });
     const result = await testProviderKeys({ provider: p, keys });
+    if (Array.isArray(result.deadModels) && result.deadModels.length) {
+      const parkUntil = Date.now() + 24 * 60 * 60 * 1000;
+      for (const dm of result.deadModels) {
+        const hit = (p.models || []).find((x) => x.remoteId === dm.remoteId);
+        if (hit) hit.deadUntil = parkUntil;
+      }
+    }
     if (result.ok) {
       p.latencyMs = result.ms;
       p.status = p.enabled ? "ready" : "idle";
@@ -2167,18 +3312,36 @@ export function createRouter({ store, secure }) {
       try {
         const upstream = await fetchUpstreamModels({ provider: p, apiKey: keyPlain(p, k), timeoutMs: 20000 });
         let added = 0;
-        const existing = new Set((p.models || []).map((m) => m.remoteId));
+        let updated = 0;
+        const byId = new Map((p.models || []).map((m) => [m.remoteId, m]));
         for (const item of upstream) {
-          if (existing.has(item.remoteId)) continue;
           const meta = modelMetaFromRemote(item.remoteId, item.kind);
+          const existing = byId.get(item.remoteId);
+          if (existing) {
+            // Re-sync derived capability flags without overwriting manual disable of valid models.
+            if (!meta.chat && !meta.image && existing.chat) {
+              existing.chat = false;
+              existing.vision = false;
+              existing.enabled = false;
+              updated++;
+            } else if (existing.chat && existing.vision !== meta.vision) {
+              existing.vision = meta.vision;
+              updated++;
+            }
+            if (existing.chat && meta.reasoning && !existing.reasoning) {
+              existing.reasoning = true;
+              updated++;
+            }
+            continue;
+          }
           p.models.push({ ...meta, name: item.name || item.remoteId, key: `${p.id}::${item.remoteId}`, priority: 100, addedAt: Date.now() });
-          existing.add(item.remoteId);
+          byId.set(item.remoteId, p.models[p.models.length - 1]);
           added++;
         }
-        p.lastRefresh = { at: Date.now(), count: upstream.length, added };
+        p.lastRefresh = { at: Date.now(), count: upstream.length, added, updated };
         p.status = p.enabled ? "ready" : "idle";
         store.save();
-        return { added, total: p.models.length, upstream: upstream.length, models: p.models };
+        return { added, updated, total: p.models.length, upstream: upstream.length, models: p.models };
       } catch (e) {
         lastErr = e;
       }
@@ -2212,6 +3375,7 @@ export function createRouter({ store, secure }) {
     refreshProviderModels,
     persistImage,
     resolveDims,
+    inspectImageBlueprint,
     ASPECTS,
   };
 }

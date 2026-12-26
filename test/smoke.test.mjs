@@ -1110,3 +1110,569 @@ test("local tools: terminal runs commands, files stay in the project, browser pr
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("visual audit catches JS errors, rAF freezes, canvas clipping, medium mismatch, and missing focal elements", async () => {
+  const { auditHtmlReplication } = await import("../src/visual.mjs");
+  const bp = [
+    "MEDIUM: Unicode/Braille character-art grid on dark water background",
+    "PALETTE: #070d0a, bright green, white, orange-red, black, gold, purple",
+    "LAYOUT & OBJECTS: 4 koi fish around center lime lily pad with white pixel toaster, 2 purple lotus flowers",
+    "MUST_INCLUDE: 4 koi fish, center lily pad, white pixel toaster, lotus flowers",
+  ].join("\n");
+
+  const broken = auditHtmlReplication(
+    "```html\n<!doctype html><html><body><canvas id='c'></canvas><script>const WIDTH=400,HEIGHT=600;function loop(){if(t<10)return;requestAnimationFrame(loop);}const x=;</script></body></html>\n```",
+    bp,
+  );
+  assert.equal(broken.ok, false);
+  assert.ok(broken.issues.some((i) => /syntax error/i.test(i)), JSON.stringify(broken.issues));
+  assert.ok(broken.issues.some((i) => /requestAnimationFrame/i.test(i)), JSON.stringify(broken.issues));
+  assert.ok(broken.issues.some((i) => /Canvas height \(600px\)/i.test(i)), JSON.stringify(broken.issues));
+  assert.ok(broken.issues.some((i) => /fillText/i.test(i)), JSON.stringify(broken.issues));
+  assert.ok(broken.issues.some((i) => /toaster/i.test(i)), JSON.stringify(broken.issues));
+
+  const clean = auditHtmlReplication(
+    "```html\n<!doctype html><html><head><style>html,body{width:100%;height:100%;margin:0;overflow:hidden;display:grid;place-items:center}canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}</style></head><body><canvas width='320' height='480'></canvas><script>const ctx=document.querySelector('canvas').getContext('2d');const RAMP=' .:-=+*#%@';function drawKoiPond(){/* koi, lily pad, lotus, toaster */ for(let i=0;i<4;i++){ctx.fillText(RAMP[i],10+i*6,10);}}function loop(){requestAnimationFrame(loop);drawKoiPond();}drawKoiPond();loop();</script></body></html>\n```",
+    bp,
+  );
+  assert.equal(clean.ok, true, JSON.stringify(clean.issues));
+
+  const runtimeAndGridBugs = auditHtmlReplication(
+    "```html\n<!doctype html><html><head><style>html,body{width:100%;height:100%;margin:0;overflow:hidden;display:grid;place-items:center}canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}</style></head><body><canvas id='pond' width='335' height='597'></canvas><script>const CANVAS=document.getElementById('pond'),CTX=CANVAS.getContext('2d'),TILE=4;canvas.addEventListener('pointerdown',()=>{});function glyphHash(x,y){return '.:;'[(x+y)%3];}class Koi{update(){let ang=Math.atan2(this.segs[i].y-this.segs[i-1].y,this.segs[i].x-this.segs[i-1].x);this.segs[i]={x:this.segs[i-1].x-Math.cos(ang)*5,y:this.segs[i-1].y-Math.sin(ang)*5};if(this.type==='kohaku')c='#fff';}}for(let row=0;row<10;row++)for(let col=0;col<10;col++){const px=col*TILE;let color=null;if(pads[0])color='#166534';if(!color){/* toaster */ if(relY===2){} CTX.fillRect(px,0,3,3);CTX.fillText('+',px,0);}}function loop(){requestAnimationFrame(loop);}</script></body></html>\n```",
+    bp,
+    { userText: "replicate in 335x597 ascii glyphs with koi and toaster" },
+  );
+  assert.equal(runtimeAndGridBugs.ok, false);
+  assert.ok(runtimeAndGridBugs.issues.some((i) => /ReferenceError/i.test(i)), JSON.stringify(runtimeAndGridBugs.issues));
+  assert.ok(runtimeAndGridBugs.issues.some((i) => /Spine IK/i.test(i)), JSON.stringify(runtimeAndGridBugs.issues));
+  assert.ok(runtimeAndGridBugs.issues.some((i) => /Kohaku/i.test(i)), JSON.stringify(runtimeAndGridBugs.issues));
+  assert.ok(runtimeAndGridBugs.issues.some((i) => /if \(!color\)/i.test(i)), JSON.stringify(runtimeAndGridBugs.issues));
+  assert.ok(runtimeAndGridBugs.issues.some((i) => /TILE \(4px\)/i.test(i)), JSON.stringify(runtimeAndGridBugs.issues));
+  assert.ok(runtimeAndGridBugs.issues.some((i) => /glyphHash/i.test(i)), JSON.stringify(runtimeAndGridBugs.issues));
+
+  const validMultiLineKohaku = auditHtmlReplication(
+    "```html\n<!doctype html><html><head><style>html,body{width:100%;height:100%;margin:0;overflow:hidden;display:grid;place-items:center}canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}</style></head><body><canvas width='335' height='597'></canvas><script>const ctx=document.querySelector('canvas').getContext('2d'),TILE=4;function draw(){for(let r=0;r<10;r++)for(let c=0;c<10;c++){let color='#fff';if(koi.type==='kohaku')color='#fff';if(koi.type==='kohaku'&&u<0.4)color='#ea580c';/* lily pad lotus toaster */ctx.fillRect(c*TILE,r*TILE,3,3);ctx.fillText('+',c*TILE,r*TILE);}}function loop(){requestAnimationFrame(loop);draw();}loop();</script></body></html>\n```",
+    bp,
+  );
+  assert.equal(validMultiLineKohaku.ok, true, JSON.stringify(validMultiLineKohaku.issues));
+});
+
+test("image replication extracts blueprint & self-refines, and mediaMode=image expands reference image", async () => {
+  const dir = tmpDir();
+  const seenImages = [];
+  const seenChats = [];
+  let chatStage = 0;
+
+  const fakeVisServer = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+    const url = new URL(req.url, "http://fake");
+    const sendJson = (obj) => {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(obj));
+    };
+    if (url.pathname === "/v1/models") {
+      return sendJson({ object: "list", data: [{ id: "fake-vis-coder" }, { id: "fake-img-gen" }] });
+    }
+    if (url.pathname === "/v1/images/generations") {
+      seenImages.push(body.prompt);
+      return sendJson({ data: [{ b64_json: TINY_PNG_B64 }] });
+    }
+    if (url.pathname === "/v1/chat/completions") {
+      const sys = body.messages?.find((m) => m.role === "system")?.content || "";
+      const usr = [...(body.messages || [])].reverse().find((m) => m.role === "user")?.content || "";
+      const usrStr = typeof usr === "string" ? usr : JSON.stringify(usr);
+      seenChats.push({ sys, usrStr, stream: !!body.stream });
+      let reply = "";
+      if (/visual-to-code inspector/i.test(sys)) {
+        reply = "MEDIUM: Unicode/Braille character-art grid\nPALETTE: #070d0a, green, white, orange\nLAYOUT & OBJECTS: 4 koi fish, center lily pad holding white pixel toaster, 2 lotus flowers\nMUST_INCLUDE: 4 koi fish, center lily pad, white pixel toaster, lotus flowers";
+      } else if (/visual prompt engineer/i.test(sys)) {
+        reply = "Overhead Unicode Braille pixel art koi pond on dark speckled water with 4 koi, two lotus flowers, and a center lime lily pad carrying a white pixel toaster.";
+      } else if (/creative graphics & ASCII shader engineer/i.test(sys)) {
+        reply = "```html\n<!doctype html><html><head><style>html,body{width:100%;height:100%;margin:0;overflow:hidden;display:grid;place-items:center}canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}</style></head><body><canvas id='c' width='360' height='540'></canvas><script>const ctx=document.getElementById('c').getContext('2d');const RAMP=' .:-=+*#%@';function paint(){for(let i=0;i<4;i++){ctx.fillText(RAMP[i],20+i*6,20);} /* koi, lily pad, lotus, toaster */}function loop(){requestAnimationFrame(loop);paint();}paint();loop();</script></body></html>\n```";
+      } else {
+        chatStage++;
+        // Intentionally emit unscaled 400x600 solid-rect draft missing toaster & fillText to trigger refinement.
+        reply = "```html\n<!doctype html><html><body><canvas id='c'></canvas><script>const HEIGHT=600,ctx=document.getElementById('c').getContext('2d');function paint(){ctx.fillRect(10,10,4,4); /* koi, lily pad, lotus */}paint();</script></body></html>\n```";
+      }
+      if (body.stream) {
+        res.writeHead(200, { "Content-Type": "text/event-stream" });
+        res.write(`data: ${JSON.stringify({ id: "v", object: "chat.completion.chunk", model: body.model, choices: [{ index: 0, delta: { role: "assistant", content: reply }, finish_reason: null }] })}\n\n`);
+        res.write(`data: ${JSON.stringify({ id: "v", object: "chat.completion.chunk", model: body.model, choices: [{ index: 0, delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 } })}\n\n`);
+        res.write("data: [DONE]\n\n");
+        return res.end();
+      }
+      return sendJson({ id: "v", object: "chat.completion", model: body.model, choices: [{ index: 0, message: { role: "assistant", content: reply }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 } });
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((r) => fakeVisServer.listen(0, "127.0.0.1", r));
+  const fakeVisBase = `http://127.0.0.1:${fakeVisServer.address().port}`;
+  const s = await startApp(dir);
+  try {
+    const initSt = (await mgmt(s.base, "/api/state")).data;
+    const demoProv = initSt.providers.find((p) => p.isDemo);
+    if (demoProv) await mgmt(s.base, `/api/providers/${demoProv.id}`, { method: "DELETE" });
+    const add = await mgmt(s.base, "/api/providers", {
+      method: "POST",
+      body: {
+        type: "custom",
+        name: "VisLab",
+        baseUrl: `${fakeVisBase}/v1`,
+        keys: ["k-vis-1"],
+        models: [
+          { remoteId: "fake-vis-coder", kind: "chat", vision: true },
+          { remoteId: "fake-img-gen", kind: "image" },
+        ],
+      },
+    });
+    assert.equal(add.res.status, 201);
+    await mgmt(s.base, "/api/settings", { method: "PUT", body: { strategy: "auto", auto: { fusion: false, backups: 1 } } });
+
+    const codeRes = await fetch(s.base + "/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "auto",
+        mode: "chat",
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: "replicate this image in code with live animation" },
+              { type: "image_url", image_url: { url: `data:image/png;base64,${TINY_PNG_B64}` } },
+            ],
+          },
+        ],
+      }),
+    });
+    assert.equal(codeRes.status, 200);
+    const codeEvents = parseSse(await codeRes.text());
+    const replaceEv = codeEvents.find((e) => e.type === "replace");
+    const doneEv = codeEvents.find((e) => e.type === "done");
+    assert.ok(replaceEv, `expected refine replace event, got: ${JSON.stringify(codeEvents.map((e) => e.type))}`);
+    assert.equal(doneEv.meta?.verified?.refined, true);
+    assert.equal(doneEv.meta?.verified?.ok, true);
+    assert.match(doneEv.content, /fillText/);
+    assert.match(doneEv.content, /toaster/);
+    assert.equal(chatStage, 1);
+
+    const imgRes = await fetch(s.base + "/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "auto",
+        mediaMode: "image",
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: "generate same image" },
+              { type: "image_url", image_url: { url: `data:image/png;base64,${TINY_PNG_B64}` } },
+            ],
+          },
+        ],
+      }),
+    });
+    assert.equal(imgRes.status, 200);
+    const imgEvents = parseSse(await imgRes.text());
+    const imgDone = imgEvents.find((e) => e.type === "done");
+    assert.ok(seenImages.length >= 1);
+    assert.match(seenImages[0], /white pixel toaster/i);
+    assert.match(imgDone.content, /vision prompt by fake-vis-coder/i);
+  } finally {
+    await s.close();
+    await new Promise((r) => fakeVisServer.close(r));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("UI invariants: no iframe-blocked dialogs, Storage page, Agent-only permission host, and Store buttons", () => {
+  const appJs = fs.readFileSync(path.join(process.cwd(), "public", "app.js"), "utf8");
+  const indexHtml = fs.readFileSync(path.join(process.cwd(), "public", "index.html"), "utf8");
+  assert.equal(/\b(?:window\.)?confirm\s*\(/.test(appJs), false, "app.js must never call window.confirm/confirm");
+  assert.equal(/\bwindow\.alert\s*\(/.test(appJs), false, "app.js must never call window.alert");
+  assert.match(indexHtml, /<span>Storage<\/span>/);
+  assert.match(indexHtml, /id="permHost"\s+hidden/);
+  assert.match(indexHtml, /id="storageCode"/);
+  assert.match(appJs, /data-canvas-store/);
+  assert.match(appJs, /data-store-art/);
+  assert.match(appJs, /class="code-store"/);
+});
+
+test("Universal Skill Sections parse cleanly and apply context-aware filtering", async () => {
+  const { parseSkillSections, resolveSkillsContext } = await import("../src/skills.mjs");
+  const dir = tmpDir();
+  const s = await startApp(dir);
+  try {
+    const md = `---
+name: koi-optics
+description: Water caustics and shimmer highlights for pond scenes
+tags: koi, canvas, ascii
+mode: think, agent
+---
+# Koi Water Optics
+
+## When to Use
+Use when rendering ASCII koi ponds or interactive HTML canvases.
+
+## Workflow
+1. Compute pond Voronoi caustics once onto an offscreen canvas.
+2. Layer soft radial ripples around swimming koi.
+
+## Rules & Constraints
+- Never draw smooth arcs over ASCII mosaic cells.
+
+## Output & Verification
+- Verify 60fps requestAnimationFrame loop with no NaN coordinates.
+
+## Examples
+\`\`\`html
+<canvas id="pond"></canvas>
+\`\`\`
+
+## Commands
+/koi-optics
+`;
+    const parsed = parseSkillSections(md);
+    assert.ok(parsed.whenToUse.includes("ASCII koi ponds"));
+    assert.ok(parsed.workflow.includes("Voronoi caustics"));
+    assert.ok(parsed.rules.includes("Never draw smooth arcs"));
+    assert.ok(parsed.verification.includes("60fps"));
+    assert.ok(parsed.examples.includes("<canvas"));
+    assert.ok(parsed.commands.includes("/koi-optics"));
+
+    const ins = await mgmt(s.base, "/api/skills/install", { method: "POST", body: { content: md } });
+    assert.equal(ins.res.status, 200, JSON.stringify(ins.data));
+    assert.ok(ins.data.skill.sectionCount >= 6);
+    assert.ok(ins.data.skill.sections.workflow);
+
+    const stData = (await mgmt(s.base, "/api/state")).data;
+    const ctxHit = resolveSkillsContext(stData, { userText: "Animate the koi pond canvas", mode: "think", task: "code" });
+    assert.equal(ctxHit.applied.length, 1);
+    assert.ok(ctxHit.text.includes("### Workflow"));
+
+    const ctxChat = resolveSkillsContext(stData, { userText: "Animate the koi pond canvas", mode: "chat", task: "code" });
+    assert.ok(ctxHit.applied[0].score > ctxChat.applied[0].score, "preferred mode should boost relevance score");
+  } finally {
+    await s.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Storage API persists code previews & user inputs and delete tombstones prevent resurrection", async () => {
+  const dir = tmpDir();
+  const s = await startApp(dir);
+  try {
+    const c = await mgmt(s.base, "/api/chats", { method: "POST", body: { title: "Storage test" } });
+    assert.equal(c.res.status, 201);
+    const chatId = c.data.chat.id;
+
+    const put1 = await mgmt(s.base, `/api/chats/${chatId}/messages`, {
+      method: "PUT",
+      body: {
+        messages: [
+          {
+            id: "u1",
+            role: "user",
+            content: "Create a spinning compass SVG",
+            attachments: [{ id: "att1", kind: "image", name: "ref.png", mime: "image/png", dataUrl: `data:image/png;base64,${TINY_PNG_B64}` }],
+          },
+          { id: "a1", role: "assistant", content: "```svg\n<svg></svg>\n```" },
+        ],
+      },
+    });
+    assert.equal(put1.res.status, 200);
+
+    const saved = await mgmt(s.base, "/api/storage", {
+      method: "POST",
+      body: { kind: "html", title: "Koi Pond Animation", lang: "html", content: "<!doctype html><html><body>Pond</body></html>", chatId },
+    });
+    assert.equal(saved.res.status, 201);
+
+    const list1 = (await mgmt(s.base, "/api/storage")).data.given;
+    const inputItem = list1.find((x) => x.kind === "input");
+    const uploadItem = list1.find((x) => x.kind === "image" && x.source === "given");
+    const codeItem = list1.find((x) => x.kind === "html" && x.source === "stored");
+    assert.ok(inputItem, "user text input should appear in Storage");
+    assert.ok(uploadItem, "uploaded image should appear in Storage");
+    assert.ok(codeItem, "stored code preview should appear in Storage");
+
+    const delInput = await mgmt(s.base, `/api/storage/${encodeURIComponent(inputItem.id)}`, { method: "DELETE" });
+    assert.equal(delInput.res.status, 200);
+    const delUpload = await mgmt(s.base, `/api/storage/${encodeURIComponent(uploadItem.id)}`, { method: "DELETE" });
+    assert.equal(delUpload.res.status, 200);
+    const delCode = await mgmt(s.base, `/api/storage/${encodeURIComponent(codeItem.id)}`, { method: "DELETE" });
+    assert.equal(delCode.res.status, 200);
+
+    // Re-saving the same chat messages must NOT resurrect deleted media or input entries.
+    await mgmt(s.base, `/api/chats/${chatId}/messages`, {
+      method: "PUT",
+      body: {
+        messages: [
+          {
+            id: "u1",
+            role: "user",
+            content: "Create a spinning compass SVG",
+            attachments: [{ id: "att1", kind: "image", name: "ref.png", mime: "image/png", dataUrl: `data:image/png;base64,${TINY_PNG_B64}` }],
+          },
+          { id: "a1", role: "assistant", content: "```svg\n<svg></svg>\n```" },
+        ],
+      },
+    });
+    const list2 = (await mgmt(s.base, "/api/storage")).data.given;
+    assert.equal(list2.some((x) => x.id === inputItem.id || x.id === uploadItem.id || x.id === codeItem.id), false, "deleted items must stay deleted");
+  } finally {
+    await s.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Fast vs Complex Fusion and Agent Manual vs Ask permissions behave distinctly", async () => {
+  const dir = tmpDir();
+  const s = await startApp(dir);
+  const fakeCalls = [];
+  const fake = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+    fakeCalls.push(body);
+    const lastUser = [...(body.messages || [])].reverse().find((m) => m.role === "user")?.content || "";
+    let reply = "Direct answer";
+    if (/Tool result for read_file/i.test(lastUser)) {
+      reply = "Read package.json successfully.";
+    } else if (/inspect package\.json/i.test(lastUser)) {
+      reply = `<action>{"tool":"read_file","args":{"path":"package.json"},"reason":"Read project manifest"}</action>`;
+    } else if (/Synthesize the answer|Fast Fusion Judge/i.test(String(body.messages?.[0]?.content || ""))) {
+      reply = `Merged answer from ${body.model}`;
+    } else {
+      reply = `Draft by ${body.model}`;
+    }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({
+      id: "chatcmpl-test",
+      object: "chat.completion",
+      choices: [{ index: 0, message: { role: "assistant", content: reply }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 12, completion_tokens: 8, total_tokens: 20 },
+    }));
+  });
+  await new Promise((r) => fake.listen(0, "127.0.0.1", r));
+  const fBase = `http://127.0.0.1:${fake.address().port}`;
+  try {
+    const st0 = (await mgmt(s.base, "/api/state")).data;
+    const demo = st0.providers.find((p) => p.isDemo);
+    await mgmt(s.base, `/api/providers/${demo.id}`, { method: "DELETE" });
+    await mgmt(s.base, "/api/providers", {
+      method: "POST",
+      body: {
+        type: "custom",
+        name: "Test Lab",
+        baseUrl: `${fBase}/v1`,
+        keys: ["k1"],
+        models: [
+          { remoteId: "fast-mini", kind: "chat" },
+          { remoteId: "fast-chat", kind: "chat" },
+          { remoteId: "deep-r1", kind: "chat" },
+          { remoteId: "coder-pro", kind: "chat" },
+        ],
+      },
+    });
+    await mgmt(s.base, "/api/settings", { method: "PUT", body: { strategy: "auto", auto: { fusion: true }, fusion: { k: 3 } } });
+
+    // 1. Fast task with Fusion -> fast fusion (<= 2 panel models, shorter draft token limit)
+    await mgmt(s.base, "/api/settings", { method: "PUT", body: { auto: { task: "fastest", fusion: true } } });
+    const fastRes = await fetch(s.base + "/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "auto", mode: "chat", messages: [{ role: "user", content: "What is 2+2?" }] }),
+    });
+    const fastEv = parseSse(await fastRes.text());
+    const fastDone = fastEv.find((e) => e.type === "done");
+    assert.equal(fastDone.meta?.fusion?.fusionMode, "fast");
+    assert.ok((fastDone.meta?.fusion?.panel?.length || 0) <= 2);
+
+    // 2. Complex Think task with Fusion -> complex fusion + higher token budget
+    await mgmt(s.base, "/api/settings", { method: "PUT", body: { auto: { task: "all", fusion: true } } });
+    const thinkRes = await fetch(s.base + "/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "auto", mode: "think", messages: [{ role: "user", content: "Analyze distributed consensus trade-offs step by step and verify correctness." }] }),
+    });
+    const thinkEv = parseSse(await thinkRes.text());
+    const thinkDone = thinkEv.find((e) => e.type === "done");
+    assert.equal(thinkDone.meta?.mode, "think");
+    assert.equal(thinkDone.meta?.fusion?.fusionMode, "complex");
+
+    // 3. Agent manual -> does NOT auto-execute even read_file, emits permission-request
+    const manualRes = await fetch(s.base + "/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "auto", mode: "agent", permission: "manual", fusion: false, messages: [{ role: "user", content: "inspect package.json" }] }),
+    });
+    const manualEv = parseSse(await manualRes.text());
+    const manualPerm = manualEv.find((e) => e.type === "permission-request");
+    const manualDone = manualEv.find((e) => e.type === "done");
+    assert.ok(manualPerm, "manual permission must ask before read_file");
+    assert.equal(manualPerm.tool, "read_file");
+    assert.equal(manualDone.meta?.permission, "manual");
+    assert.equal((manualDone.meta?.tools || []).length, 0);
+
+    // 4. Agent ask -> auto-executes read_file cleanly
+    const askRes = await fetch(s.base + "/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "auto", mode: "agent", permission: "ask", fusion: false, messages: [{ role: "user", content: "inspect package.json" }] }),
+    });
+    const askEv = parseSse(await askRes.text());
+    const askDone = askEv.find((e) => e.type === "done");
+    assert.equal(askDone.meta?.permission, "ask");
+    assert.equal(askDone.meta?.tools?.[0]?.tool, "read_file");
+    assert.equal(askDone.meta?.tools?.[0]?.ok, true);
+    assert.match(askDone.content, /Read package\.json successfully/);
+  } finally {
+    await s.close();
+    await new Promise((r) => fake.close(r));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("live preview endpoint, canvas history & badges, neverUse exclusion, and exploration backup slot", async () => {
+  const dir = tmpDir();
+  const s = await startApp(dir);
+  try {
+    // 1. Live preview API
+    const initialGet = await fetch(s.base + "/api/preview/live");
+    assert.equal(initialGet.status, 200);
+    const initialHtml = await initialGet.text();
+    assert.match(initialHtml, /Live Preview/);
+
+    const putRes = await fetch(s.base + "/api/preview/live", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ html: "<!DOCTYPE html><html><body><h1>Hello Test Canvas</h1></body></html>", title: "Test Page" }),
+    });
+    assert.equal(putRes.status, 200);
+    const putData = await putRes.json();
+    assert.equal(putData.ok, true);
+    assert.equal(putData.url, "/api/preview/live");
+
+    const getAfterPut = await fetch(s.base + "/api/preview/live");
+    assert.equal(getAfterPut.status, 200);
+    const updatedHtml = await getAfterPut.text();
+    assert.match(updatedHtml, /Hello Test Canvas/);
+
+    // 2. PATCH /api/models neverUse flag
+    const stateRes = await fetch(s.base + "/api/state");
+    const stateData = await stateRes.json();
+    const firstModel = stateData.providers[0]?.models?.[0];
+    assert.ok(firstModel, "should have at least one model");
+
+    const patchRes = await fetch(s.base + "/api/models", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: firstModel.key, patch: { neverUse: true } }),
+    });
+    assert.equal(patchRes.status, 200);
+    const patchData = await patchRes.json();
+    const updatedModel = patchData.state.providers[0]?.models?.find((m) => m.key === firstModel.key);
+    assert.equal(updatedModel.neverUse, true);
+
+    // 3. UI invariants for canvas controls and live port
+    const appJs = fs.readFileSync(path.join(process.cwd(), "public", "app.js"), "utf8");
+    assert.match(appJs, /data-canvas-undo/);
+    assert.match(appJs, /data-canvas-redo/);
+    assert.match(appJs, /canvas-version-chip/);
+    assert.match(appJs, /live-port-chip/);
+    assert.match(appJs, /data-field="neverUse"/);
+
+    // 4. Verify exploration backup slot in auto plan with chatId
+    const fake = http.createServer((req, res) => {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({
+        id: "chatcmpl-test",
+        choices: [{ index: 0, message: { role: "assistant", content: "ok test response" }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+      }));
+    });
+    await new Promise((r) => fake.listen(0, "127.0.0.1", r));
+    const fBase = `http://127.0.0.1:${fake.address().port}`;
+
+    try {
+      const demo = stateData.providers.find((p) => p.isDemo);
+      if (demo) await mgmt(s.base, `/api/providers/${demo.id}`, { method: "DELETE" });
+      await mgmt(s.base, "/api/providers", {
+        method: "POST",
+        body: {
+          type: "custom",
+          name: "Explore Lab",
+          baseUrl: `${fBase}/v1`,
+          keys: ["k1"],
+          models: [
+            { remoteId: "model-primary", kind: "chat" },
+            { remoteId: "model-backup-1", kind: "chat" },
+            { remoteId: "model-backup-2", kind: "chat" },
+            { remoteId: "model-untested", kind: "chat" },
+          ],
+        },
+      });
+
+      const chatRes = await fetch(s.base + "/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chatId: "chat_explore_test",
+          model: "auto",
+          messages: [{ role: "user", content: "hello test auto routing" }],
+        }),
+      });
+      const sseEvents = parseSse(await chatRes.text());
+      const planEv = sseEvents.find((e) => e.type === "plan");
+      assert.ok(planEv, "auto should emit plan");
+      const backups = planEv.backups || planEv.plan?.backups || [];
+      assert.ok(backups.length >= 1, "should have backups");
+      const hasExplore = backups.some((b) => b.exploration === true);
+      assert.ok(hasExplore, "backups should contain an exploration candidate when chatId is provided");
+    } finally {
+      await new Promise((r) => fake.close(r));
+    }
+  } finally {
+    await s.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("connectors API, Google Workspace scopes, in-memory token safety, and security confirmation invariants", async () => {
+  const { SCOPES } = await import("../src/connectors.mjs");
+  assert.ok(SCOPES.includes("https://www.googleapis.com/auth/drive.readonly"));
+  assert.ok(SCOPES.includes("https://www.googleapis.com/auth/drive.file"));
+  assert.ok(SCOPES.includes("https://www.googleapis.com/auth/gmail.readonly"));
+  assert.ok(SCOPES.includes("https://www.googleapis.com/auth/gmail.compose"));
+
+  const dir = tmpDir();
+  const s = await startApp(dir);
+  try {
+    // 1. Config endpoint
+    const cfgRes = await fetch(s.base + "/api/connectors/config");
+    assert.equal(cfgRes.status, 200);
+    const cfg = await cfgRes.json();
+    assert.equal(cfg.ok, true);
+    assert.ok(Array.isArray(cfg.scopes));
+    assert.equal(cfg.scopes.length, 4);
+
+    // 2. UI invariants
+    const appJs = fs.readFileSync(path.join(process.cwd(), "public", "app.js"), "utf8");
+    const indexHtml = fs.readFileSync(path.join(process.cwd(), "public", "index.html"), "utf8");
+    assert.match(indexHtml, /id="pageConnectors"/);
+    assert.match(indexHtml, /data-page="connectors"/);
+    assert.match(appJs, /gsi-material-button/);
+    assert.match(appJs, /inMemoryGoogleToken/);
+    assert.equal(/\b(?:window\.)?confirm\s*\(/.test(appJs), false, "app.js must never call window.confirm/confirm");
+    assert.equal(/\bwindow\.alert\s*\(/.test(appJs), false, "app.js must never call window.alert");
+  } finally {
+    await s.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

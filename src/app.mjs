@@ -1,4 +1,5 @@
 import http from "node:http";
+import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -8,9 +9,26 @@ import { createStore } from "./store.mjs";
 import { createChatStore } from "./chats.mjs";
 import { createSecure, safeEqual } from "./secure.mjs";
 import { createRouter, STRATEGIES, STRATEGY_LABELS } from "./router.mjs";
-import { PRESETS, getPreset, modelMetaFromRemote } from "./providers.mjs";
+import { createTaskManager } from "./tasks.mjs";
+import { hasBloodBrowser } from "./web.mjs";
+import {
+  AGENT_ENGINE,
+  buildAgentSystemPrompt,
+  parseActionBlock,
+  parseOptionsBlock,
+  stripControlTags,
+  executeAgentTool,
+  isReadOnlyTool,
+  suggestFollowUpOptions,
+  shouldSkipWebSearchForPrompt,
+  isImageFollowupPrompt,
+  detectMediaIntent,
+} from "./agent.mjs";
+import { MEMORY_ENGINE } from "./memory.mjs";
+import { PRESETS, getPreset, modelMetaFromRemote, canonicalProviderBase, extractCloudflareAccountId, resolveCloudflareTarget } from "./providers.mjs";
 import { TASKS, TASK_FOCUS, guessVision } from "./ratings.mjs";
-import { installFromSource, skillFromContent, publicSkill, upsertSkill, findSkill, normalizeSkill } from "./skills.mjs";
+import { installFromSource, skillFromContent, publicSkill, upsertSkill, findSkill, normalizeSkill, parseSkillMarkdown } from "./skills.mjs";
+import { SCOPES, getFirebaseConfig, proxyDriveFiles, proxyDriveUpload, proxyGmailMessages, proxyGmailDraft, proxyGitHubSearch } from "./connectors.mjs";
 import { HttpError, jsonResponse, readJson, openSse, uid, maskKey, randomKey, normalizeBase, clamp, flattenContent } from "./util.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -60,7 +78,14 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
   const store = createStore(dataDir, secure);
   const chatStore = createChatStore(dataDir);
   const router = createRouter({ store, secure });
+  const tasks = createTaskManager({ dataDir, router, store });
   const st = () => store.state;
+
+  let livePreview = {
+    html: "<!doctype html><html><head><meta charset=\"utf-8\"><title>Live Preview</title><style>body{margin:0;padding:24px;background:#09090b;color:#e4e4e7;font-family:system-ui,-apple-system,sans-serif;}</style></head><body><h3>No preview running</h3><p>Open a code artifact or send an HTML prompt in chat to run it here.</p></body></html>",
+    title: "Live Preview",
+    updatedAt: Date.now(),
+  };
 
   // First-boot welcome entry.
   if (!st().seeded) {
@@ -145,7 +170,22 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
       emaMs: Math.round(stats.emaMs),
       tokens: stats.tokens,
       okRate,
-      ratings: { img: ratings.img, code: ratings.code, long: ratings.long, chat: ratings.chat, vision: ratings.vision, source: ratings.source || "heuristic", by: ratings.by || "", at: ratings.at || 0 },
+      neverUse: !!model.neverUse || !!ratings.neverUse,
+      ratings: {
+        img: ratings.img,
+        code: ratings.code,
+        long: ratings.long,
+        chat: ratings.chat,
+        vision: ratings.vision,
+        source: ratings.source || "heuristic",
+        by: ratings.by || "",
+        at: ratings.at || 0,
+        neverUse: !!model.neverUse || !!ratings.neverUse,
+        isGem: !!ratings.isGem,
+        evalScore: ratings.evalScore ?? null,
+        evalNote: ratings.evalNote || "",
+        exploredCount: ratings.exploredCount || 0,
+      },
       providerEnabled: !!provider.enabled,
     };
   }
@@ -182,6 +222,7 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
       type: p.type,
       baseUrl: p.baseUrl,
       imageBaseUrl: p.imageBaseUrl || "",
+      accountId: p.type === "cloudflare" ? extractCloudflareAccountId(p.baseUrl) : "",
       enabled: p.enabled !== false,
       status,
       isDemo: p.type === "demo",
@@ -222,6 +263,7 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
         },
         fusion: {
           panel: s.settings.fusion.panel || [],
+          slots: s.settings.fusion.slots || { code: [], think: [], chat: [] },
           judgeModelId: s.settings.fusion.judgeModelId || "",
           k: s.settings.fusion.k || 3,
           quorum: s.settings.fusion.quorum || 0,
@@ -299,6 +341,9 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
       if (!remoteId || remoteId.length > 300 || seen.has(remoteId)) continue;
       seen.add(remoteId);
       const meta = modelMetaFromRemote(remoteId, kind || undefined);
+      if (raw && typeof raw === "object" && typeof raw.vision === "boolean" && meta.chat) {
+        meta.vision = raw.vision;
+      }
       out.push({ ...meta, name: name || remoteId, key: `${providerId}::${remoteId}`, priority: 100, addedAt: Date.now() });
     }
     return out;
@@ -742,16 +787,54 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
 
   /* ----------------------------- Management API ----------------------------- */
 
+  function sanitizeUiContent(content) {
+    if (typeof content === "string") return content;
+    if (Array.isArray(content)) {
+      const parts = [];
+      for (const p of content) {
+        if (!p || typeof p !== "object") continue;
+        if ((p.type === "text" || p.type === "input_text") && typeof p.text === "string" && p.text.trim()) {
+          parts.push({ type: "text", text: p.text });
+        } else if (p.type === "image_url") {
+          const rawUrl = typeof p.image_url === "string" ? p.image_url : p.image_url?.url;
+          const url = String(rawUrl || "").trim();
+          if (/^data:image\/[a-z0-9.+-]+;base64,/i.test(url) || /^https?:\/\//i.test(url)) {
+            parts.push({ type: "image_url", image_url: { url } });
+          }
+        }
+      }
+      if (!parts.length) return "";
+      if (parts.length === 1 && parts[0].type === "text") return parts[0].text;
+      return parts;
+    }
+    return flattenContent(content);
+  }
+
+  function hasUiUserContent(content) {
+    if (typeof content === "string") return content.trim().length > 0;
+    if (Array.isArray(content)) {
+      return content.some((p) => (p.type === "text" && p.text.trim()) || p.type === "image_url");
+    }
+    return false;
+  }
+
   async function handleUiChat(req, res) {
     const body = await readJson(req);
     const messages = Array.isArray(body.messages)
       ? body.messages
           .filter((m) => m && ["user", "assistant", "system"].includes(m.role))
-          .map((m) => ({ role: m.role, content: typeof m.content === "string" ? m.content : flattenContent(m.content) }))
+          .map((m) => ({ role: m.role, content: sanitizeUiContent(m.content) }))
       : [];
-    if (!messages.some((m) => m.role === "user" && String(m.content || "").trim())) {
-      throw new HttpError(400, "Add a user message first.", "bad_messages");
+    if (!messages.some((m) => m.role === "user" && hasUiUserContent(m.content))) {
+      throw new HttpError(400, "Add a message or attachment first.", "bad_messages");
     }
+    const mode = ["chat", "agent", "think"].includes(body.mode) ? body.mode : "chat";
+    const permission = ["manual", "ask", "auto"].includes(body.permission) ? body.permission : "manual";
+    const mediaMode = ["image", "audio", "video"].includes(body.mediaMode) ? body.mediaMode : "";
+    const chatId = typeof body.chatId === "string" ? body.chatId.slice(0, 80) : null;
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    const lastUserText = flattenContent(lastUser?.content ?? "").trim();
+
     const sse = openSse(res);
     const ac = new AbortController();
     let finished = false;
@@ -759,10 +842,199 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
       if (!finished) ac.abort();
     });
     sse.comment("connected");
-    // Keep long generations alive through proxies.
     const ping = setInterval(() => sse.comment("ping"), 15000);
+
     try {
+      // Re-attach prior image when user asks a follow-up ("retry", "same image", "replicate image", or refinement edits in an image chat).
+      let lastMsg = messages[messages.length - 1];
+      let hasImgInTurn = Array.isArray(lastMsg?.content) && lastMsg.content.some((p) => p && p.type === "image_url");
+      const prevMsgsHaveImg = messages.slice(0, -1).some((hm) => hm?.role === "user" && Array.isArray(hm.content) && hm.content.some((p) => p && p.type === "image_url"));
+      const histChat = chatId ? chatStore.getChat(chatId) : null;
+      const histHasImg = prevMsgsHaveImg || (histChat?.messages || []).some((hm) => hm?.role === "user" && Array.isArray(hm.attachments) && hm.attachments.some((a) => a?.kind === "image"));
+      const isEditFollowup = histHasImg && /\b(fix|improv\w*|refin\w*|chang\w*|updat\w*|tweak\w*|edit\w*|mak\w*|add|remov\w*|size|fish|koi|tile|glyph|ascii|braille|toaster|lily|lotus|tail|fin|ripple|animat\w*|motion|speed|color|pixel|canvas|html|preview|code|more|less|better|bigger|smaller|faster|slower|same|it)\b/i.test(lastUserText);
+      if (!hasImgInTurn && lastMsg?.role === "user" && (isImageFollowupPrompt(lastUserText) || isEditFollowup)) {
+        let reusedUrl = "";
+        if (histChat) {
+          const prevAtt = [...(histChat.messages || [])]
+            .reverse()
+            .filter((hm) => hm.role === "user" && Array.isArray(hm.attachments))
+            .flatMap((hm) => hm.attachments)
+            .find((a) => a?.kind === "image" && typeof a.url === "string" && a.url.startsWith("/generated/"));
+          if (prevAtt) {
+            const safeName = path.basename(prevAtt.url);
+            const full = path.join(dataDir, "generated", safeName);
+            if (fs.existsSync(full)) {
+              const stat = fs.statSync(full);
+              if (stat.size > 0 && stat.size <= 4 * 1024 * 1024) {
+                const mime = prevAtt.mime || (safeName.endsWith(".jpg") ? "image/jpeg" : safeName.endsWith(".webp") ? "image/webp" : "image/png");
+                reusedUrl = `data:${mime};base64,${fs.readFileSync(full).toString("base64")}`;
+              }
+            }
+          }
+        }
+        if (!reusedUrl) {
+          for (let mi = messages.length - 2; mi >= 0 && !reusedUrl; mi--) {
+            const c = messages[mi]?.content;
+            if (messages[mi]?.role === "user" && Array.isArray(c)) {
+              const pImg = c.find((p) => p?.type === "image_url" && p.image_url?.url);
+              if (pImg) reusedUrl = pImg.image_url.url;
+            }
+          }
+        }
+        if (reusedUrl) {
+          const parts = Array.isArray(lastMsg.content) ? [...lastMsg.content] : [{ type: "text", text: String(lastMsg.content || "") }];
+          parts.push({ type: "image_url", image_url: { url: reusedUrl } });
+          messages[messages.length - 1] = { ...lastMsg, content: parts };
+          lastMsg = messages[messages.length - 1];
+          hasImgInTurn = true;
+        }
+      }
+
+      // Explicit media guard: only generate image/audio/video if selected via + menu or confirmed.
+      if (!mediaMode) {
+        const mediaIntent = detectMediaIntent(lastUserText);
+        if (mediaIntent && body.confirmMedia !== true) {
+          const msg = `I can help with that — would you like me to generate **${mediaIntent}**, or just answer in text first?`;
+          const opts = {
+            question: `Generate ${mediaIntent}?`,
+            multi: false,
+            options: [
+              `Yes, generate ${mediaIntent}`,
+              "Answer with text instead",
+            ],
+          };
+          sse.send({ type: "token", text: msg });
+          sse.send({ type: "options", ...opts, mediaIntent });
+          sse.send({
+            type: "done",
+            content: msg,
+            meta: {
+              model: "auto",
+              resolvedModel: "FusionRelay",
+              latencyMs: 5,
+              strategy: "auto",
+              options: opts,
+              mediaAsk: mediaIntent,
+            },
+            usage: { prompt_tokens: Math.ceil(lastUserText.length / 4), completion_tokens: Math.ceil(msg.length / 4), total_tokens: Math.ceil((lastUserText.length + msg.length) / 4) },
+          });
+          return;
+        }
+      }
+
+      // If user explicitly picked Generate Image/Audio/Video from + menu, handle cleanly.
+      if (mediaMode === "image") {
+        const expanded = hasImgInTurn
+          ? await router.inspectImageBlueprint(messages, {
+              mode: "image",
+              userText: lastUserText,
+              signal: ac.signal,
+              onEvent: (ev) => sse.send(ev),
+            })
+          : null;
+        const imgPrompt = expanded?.text ? expanded.text : (lastUserText || "Generate an image");
+        const imgRes = await router.runImages({
+          prompt: imgPrompt,
+          model: "auto",
+          n: 1,
+          endpoint: "/brain",
+          signal: ac.signal,
+          onEvent: (ev) => sse.send(ev),
+        });
+        const img = imgRes.images[0];
+        const alt = imgPrompt.replace(/[\[\]\n]/g, " ").slice(0, 80) || "Generated image";
+        const bpNote = expanded?.model ? ` · vision prompt by ${expanded.model}` : "";
+        const content = `Here is the generated image.\n\n![${alt}](${img.url})\n\n${img.width}×${img.height} · ${imgRes.meta.model} (${imgRes.meta.provider})${bpNote}`;
+        const usage = {
+          prompt_tokens: Math.ceil(lastUserText.length / 4) + (expanded?.usage?.prompt_tokens || 0),
+          completion_tokens: Math.ceil(content.length / 4) + (expanded?.usage?.completion_tokens || 0),
+          total_tokens: Math.ceil((lastUserText.length + content.length) / 4) + (expanded?.usage?.total_tokens || 0),
+        };
+        const outMeta = {
+          ...imgRes.meta,
+          image: img,
+          usage,
+          ...(expanded?.model ? { blueprint: { by: expanded.model, provider: expanded.provider } } : {}),
+        };
+        sse.send({ type: "token", text: content });
+        sse.send({ type: "done", content, meta: outMeta, usage });
+        return;
+      }
+      if (mediaMode === "audio" || mediaMode === "video") {
+        const content = `${mediaMode === "audio" ? "Audio" : "Video"} generation requires an enabled ${mediaMode} model endpoint on your provider. You can connect a ${mediaMode} provider on the API page, or I can write a complete script/prompt for it now.`;
+        const opts = {
+          question: `What would you like instead?`,
+          multi: false,
+          options: [`Write a ${mediaMode} prompt & script`, "Open API settings", "Cancel"],
+        };
+        sse.send({ type: "token", text: content });
+        sse.send({ type: "options", ...opts });
+        sse.send({
+          type: "done",
+          content,
+          meta: { model: "auto", resolvedModel: "FusionRelay", latencyMs: 5, options: opts },
+          usage: { prompt_tokens: Math.ceil(lastUserText.length / 4), completion_tokens: Math.ceil(content.length / 4), total_tokens: Math.ceil((lastUserText.length + content.length) / 4) },
+        });
+        return;
+      }
+
+      // Cross-chat persistent memory recall via MiniSearch BM25 + SQLite.
+      const recalled = chatStore.memory.recall(lastUserText, { chatId, limit: 6 });
+      const memoryContext = chatStore.memory.formatContext(recalled);
+      if (recalled.length) {
+        sse.send({ type: "memory", count: recalled.length, items: recalled.map((r) => ({ kind: r.kind, content: r.content.slice(0, 140) })) });
+      }
+
+      // Mode system prompt (+ workspace tools in Agent mode).
+      const wantsVisualCode = /\b(code|cod|html|htlm|css|js|javascript|typescript|canvas|svg|animat\w*|live\s*(?:preview|view|anim\w*)|replicat\w*|recreat\w*|simulat\w*|same\s+live|like\s+(?:this|the)\s+(?:img|image|iamge|imge|imae)|from\s+(?:this|the)\s+(?:img|image|iamge|imge|imae)|write\s+code|in\s+code|build\s+(?:a|this|it)|ui\b|web ?page|demo\b|ascii|braille|same\s+size|fillrect|filltext|gettiledata|requestanimationframe|segments|tile\s+rendering|collapsed\s+fish|pond)\b/i.test(lastUserText);
+      const visualPromptRule =
+        hasImgInTurn && wantsVisualCode
+          ? "An image is attached and the user wants to REPLICATE or ANIMATE it faithfully in working code.\n" +
+            "1. Follow the Verified Visual Blueprint and EXACT IMAGE CANVAS SIZE carefully: preserve the exact dimensions, background color, object count, normalized positions, colors, and central focal object (e.g. a small white pixel toaster on the central lily pad, notched lily pads with lotus flowers, exact directional koi).\n" +
+            "2. If the image or prompt uses ASCII / Unicode / Braille character art: draw a crisp colored square-tile mosaic (`TILE = 4`, `fillRect` cell with 1px dark border/gap) AND stamp a luminance-contrasting ASCII/Braille density character (`ctx.fillText(ch, ...)` from `' .,:;-=+*#%@'` or `'it:;=+*#'`) inside EVERY occupied cell — NEVER bare faint characters on black void, NEVER plain smooth `ctx.arc()` circles, and NEVER emit non-ASCII hyphens like `‑` in CSS!\n" +
+            "3. Organic anatomy, patches & orbiting: seed background speckles once at init, NEVER use `Math.random()` inside frame rendering/glyph selection, NEVER hash world `(col, row)` for koi color patches (compute smooth body-local spine `(u, side)` patches so patterns move smoothly with the fish!), taper fish width (snout -> wide shoulder -> slender peduncle -> V-forked caudal tail + swept pectoral fins + eye dots), notch every lily pad with a V-cutout, and steer fish along smooth tangential/elliptical orbits with center repulsion so they never clump onto the center object.\n" +
+            "4. Output ONE complete, self-contained runnable HTML/CSS/JS file (`<!doctype html>...</html>`) inside a single ```html fenced block. Set `html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; display: grid; place-items: center; }` and `canvas { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }`. Paint frame 0 immediately on load and NEVER `return` inside `requestAnimationFrame` before scheduling the next frame.\n" +
+            "5. Place `<options>{...}</options>` ONLY after the closing ``` fence, NEVER inside the HTML/JS code block."
+          : hasImgInTurn
+            ? "An image is attached. Inspect it directly and describe or analyze what you see accurately — medium/style (e.g. ASCII/text/Braille art vs pixel art vs photo), exact counts, colors, layout, objects, and any visible text. If the user asks to find its exact original artist/source online, be clear that text search cannot reverse-image-search an uploaded file byte-for-byte and suggest concrete visual keywords they can search."
+            : wantsVisualCode
+              ? "When the user asks for code, UI, recreation, or a live animation, directly write a complete, self-contained runnable HTML/CSS/JS file (`<!doctype html>...</html>`) inside a single ```html fenced block so it runs live in the built-in Preview pane. Ensure canvases scale responsively (`max-width: 100%; max-height: 100%; object-fit: contain`), paint frame 0 immediately on load, never `return` from a `requestAnimationFrame` callback without scheduling the next frame, place `<options>` strictly after closing ``` fences, and do NOT tell the user to use external online tools like Canva instead of writing code."
+              : "";
+
+      const sysParts = [];
+      if (mode === "agent") {
+        sse.send({ type: "stage", key: "mode", label: `Agent · ${permission}` });
+        sysParts.push(buildAgentSystemPrompt({ permission, memoryContext, hasImage: hasImgInTurn, wantsCode: wantsVisualCode }));
+        if (visualPromptRule) sysParts.push(visualPromptRule);
+      } else {
+        if (mode === "think") {
+          sse.send({ type: "stage", key: "mode", label: "Think · Deep reasoning" });
+          sysParts.push(
+            "Mode: Think (deep reasoning & verification). You MUST think rigorously inside a `<think>...</think>` block BEFORE your final answer using this 4-step checklist:\n" +
+              "1. Decompose: break down all constraints, edge cases, coordinates/formulas, or requirements.\n" +
+              "2. Trade-offs: compare alternative designs or algorithms and justify the best choice.\n" +
+              "3. Verification: dry-run the logic, check boundary conditions, syntax, and potential bugs.\n" +
+              "4. Final Strategy: summarize the exact plan to execute cleanly.\n" +
+              "Then provide the complete, polished final answer outside `</think>`.",
+          );
+        }
+        if (visualPromptRule) sysParts.push(visualPromptRule);
+        if (memoryContext) sysParts.push(memoryContext);
+        sysParts.push(
+          "When clarifying an ambiguous request or when 2-4 crisp next-step choices would genuinely help, end your reply strictly AFTER any code blocks with:\n<options>{\"question\":\"Short question\",\"multi\":false,\"options\":[\"Choice 1\",\"Choice 2\",\"Choice 3\"]}</options>",
+        );
+      }
+      if (sysParts.length) {
+        messages.unshift({ role: "system", content: sysParts.join("\n\n") });
+      }
+
+      const lastTurnHasImg = messages.some((mm) => mm?.role === "user" && Array.isArray(mm.content) && mm.content.some((p) => p && p.type === "image_url")) && messages[messages.length - 1]?.role === "user" && Array.isArray(messages[messages.length - 1]?.content) && messages[messages.length - 1].content.some((p) => p && p.type === "image_url");
+      const explicitOnlineLookup = /\b(search\s+online|google|latest|today|news|202\d|price|release\s+date|banner|docs?|documentation)\b/i.test(lastUserText);
+      const effectiveWebSearch = body.webSearch === true && !shouldSkipWebSearchForPrompt(lastUserText, messages) && !(lastTurnHasImg && !explicitOnlineLookup);
+
+      // Run primary model / fusion / decision turn.
       const { response, meta } = await router.runChat({
+        chatId: body.chatId || "",
         messages,
         model: body.model || "auto",
         stream: true,
@@ -770,13 +1042,121 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
         temperature: body.temperature,
         max_tokens: body.max_tokens,
         fusion: body.fusion,
-        webSearch: body.webSearch === true,
+        webSearch: effectiveWebSearch,
+        allowAutoMedia: body.confirmMedia === true,
+        chatMode: mode,
         endpoint: "/brain",
         signal: ac.signal,
         onEvent: (ev) => sse.send(ev),
         onDelta: (text) => sse.send({ type: "token", text }),
       });
-      sse.send({ type: "done", content: response.choices[0].message.content, meta, usage: response.usage });
+
+      let finalContent = String(response.choices[0].message.content || "");
+      let finalUsage = response.usage || { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
+      let lastMeta = meta;
+      const toolTrace = [];
+      let pendingApproval = null;
+
+      // Agent multi-step tool loop (honors manual / ask / auto permissions).
+      if (mode === "agent") {
+        let loopMessages = [...messages];
+        const maxSteps = permission === "auto" ? 4 : 2;
+        for (let step = 0; step < maxSteps; step++) {
+          const action = parseActionBlock(finalContent);
+          if (!action) break;
+          const canRunNow = permission === "auto" || (permission === "ask" && isReadOnlyTool(action.tool));
+          if (!canRunNow) {
+            pendingApproval = {
+              id: uid("perm"),
+              tool: action.tool,
+              args: action.args,
+              reason: action.reason || `Run ${action.tool}`,
+            };
+            sse.send({ type: "permission-request", ...pendingApproval });
+            break;
+          }
+          sse.send({ type: "tool", phase: "start", tool: action.tool, reason: action.reason, args: action.args });
+          const toolRes = await executeAgentTool(action, {
+            root: ROOT,
+            memory: chatStore.memory,
+            listProjectFiles,
+            readProjectFile,
+            projectPath,
+            relToRoot,
+            signal: ac.signal,
+          });
+          toolTrace.push({ tool: action.tool, ok: toolRes.ok, summary: toolRes.summary });
+          sse.send({ type: "tool", phase: "done", tool: action.tool, ok: toolRes.ok, summary: toolRes.summary, output: String(toolRes.output || "").slice(0, 1200) });
+
+          loopMessages = [
+            ...loopMessages,
+            { role: "assistant", content: finalContent },
+            { role: "user", content: `Tool result for ${action.tool} (${toolRes.ok ? "ok" : "error"}):\n${toolRes.output}\n\nContinue with the next tool call if needed, or write the concise final answer for the user.` },
+          ];
+          const follow = await router.runChat({
+            chatId: body.chatId || "",
+            messages: loopMessages,
+            model: body.model || "auto",
+            stream: true,
+            style: body.style || "",
+            temperature: body.temperature,
+            max_tokens: body.max_tokens,
+            fusion: false,
+            webSearch: false,
+            allowAutoMedia: false,
+            chatMode: mode,
+            endpoint: "/brain",
+            signal: ac.signal,
+            onDelta: (text) => sse.send({ type: "token", text }),
+          });
+          finalContent = String(follow.response.choices[0].message.content || "");
+          if (follow.meta) lastMeta = { ...lastMeta, ...follow.meta };
+          const fu = follow.response.usage || {};
+          finalUsage = {
+            prompt_tokens: (finalUsage.prompt_tokens || 0) + (fu.prompt_tokens || 0),
+            completion_tokens: (finalUsage.completion_tokens || 0) + (fu.completion_tokens || 0),
+            total_tokens: (finalUsage.total_tokens || 0) + (fu.total_tokens || 0),
+          };
+        }
+      }
+
+      // Extract <options> block or add concise smart MCQ follow-ups.
+      const parsedOpts = parseOptionsBlock(finalContent);
+      let cleanContent = stripControlTags(finalContent);
+      const opts =
+        parsedOpts ||
+        suggestFollowUpOptions({
+          prompt: lastUserText,
+          task: lastMeta?.task || "chat",
+          mode,
+          permission,
+        });
+      // Guarantee we never send an empty bubble if the model only emitted control tags.
+      const visibleCheck = cleanContent.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+      if (!visibleCheck) {
+        const fallbackLine = pendingApproval
+          ? `Approval needed to run **${pendingApproval.tool}**: ${pendingApproval.reason}. Use **Allow** or **Deny** below.`
+          : opts?.question
+            ? `${opts.question}`
+            : toolTrace.length
+              ? `Done: ${toolTrace.map((t) => `${t.tool} (${t.summary})`).join(", ")}.`
+              : "I ran into an empty reply from the model. Try sending again or switching models.";
+        cleanContent = cleanContent ? `${cleanContent}\n\n${fallbackLine}` : fallbackLine;
+        sse.send({ type: "token", text: fallbackLine });
+      }
+      if (opts && opts.options?.length) sse.send({ type: "options", ...opts });
+
+      const finalMeta = {
+        ...lastMeta,
+        mode,
+        ...(mode === "agent" ? { permission } : {}),
+        usage: finalUsage,
+        ...(recalled.length ? { memory: { count: recalled.length, items: recalled.map((r) => ({ kind: r.kind, content: r.content.slice(0, 140) })) } } : {}),
+        ...(toolTrace.length ? { tools: toolTrace } : {}),
+        ...(pendingApproval ? { pendingApproval } : {}),
+        ...(opts ? { options: opts } : {}),
+      };
+      sse.send({ type: "done", content: cleanContent, meta: finalMeta, usage: finalUsage });
     } catch (e) {
       if (!(ac.signal.aborted && !res.writableEnded)) {
         sse.send({ type: "error", message: e?.message || "Chat failed.", status: e instanceof HttpError ? e.status : 502, code: e?.code || "error", details: e?.details });
@@ -839,8 +1219,18 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
       const preset = getPreset(type);
       if (!preset) throw new HttpError(400, "Unknown provider type.", "bad_type");
       const name = String(body.name || preset.name).trim().slice(0, 60) || preset.name;
-      let baseUrl = normalizeBase(body.baseUrl ?? preset.baseUrl);
+      let baseUrl = canonicalProviderBase(type, body.baseUrl ?? preset.baseUrl);
       let imageBaseUrl = normalizeBase(body.imageBaseUrl ?? preset.imageBaseUrl ?? "");
+      if (type === "cloudflare") {
+        const rawAcct = String(body.accountId || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+        if (rawAcct) {
+          baseUrl = `https://api.cloudflare.com/client/v4/accounts/${rawAcct}/ai/v1`;
+        } else {
+          const firstKey = cleanKeyList(body.keys)[0] || "";
+          const cf = resolveCloudflareTarget(baseUrl, firstKey);
+          if (cf.accountId) baseUrl = cf.baseUrl;
+        }
+      }
       if (type === "demo") baseUrl = "demo://local";
       if (!baseUrl) throw new HttpError(400, "Base URL is required.", "bad_url");
       if (!/^(https?:\/\/|demo:\/\/)/i.test(baseUrl)) throw new HttpError(400, "Base URL must start with http:// or https://.", "bad_url");
@@ -876,7 +1266,7 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
 
       // Fill in a live model list when none were given but a key exists.
       let refreshed = false;
-      if (!provider.models.length && type !== "demo" && (provider.keys.some((k) => k.enabled) || type === "custom")) {
+      if (!provider.models.length && type !== "demo" && type !== "firecrawl" && (provider.keys.some((k) => k.enabled) || type === "custom")) {
         try {
           await router.refreshProviderModels(id);
           refreshed = true;
@@ -897,9 +1287,19 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
           provider.name = name;
         }
         if (body.baseUrl !== undefined) {
-          const baseUrl = provider.type === "demo" ? "demo://local" : normalizeBase(body.baseUrl);
+          const baseUrl = provider.type === "demo" ? "demo://local" : canonicalProviderBase(provider.type, body.baseUrl);
           if (provider.type !== "demo" && !/^https?:\/\//i.test(baseUrl)) throw new HttpError(400, "Base URL must start with http:// or https://.", "bad_url");
           provider.baseUrl = baseUrl;
+          provider.chatBlocked = null;
+          provider.lastError = "";
+        }
+        if (body.accountId !== undefined && provider.type === "cloudflare") {
+          const rawAcct = String(body.accountId || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+          if (rawAcct) {
+            provider.baseUrl = `https://api.cloudflare.com/client/v4/accounts/${rawAcct}/ai/v1`;
+            provider.chatBlocked = null;
+            provider.lastError = "";
+          }
         }
         if (body.imageBaseUrl !== undefined) {
           const imageBaseUrl = normalizeBase(body.imageBaseUrl);
@@ -1009,13 +1409,23 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
         if (!found) throw new HttpError(404, "Model not found.", "not_found");
         const patch = body.patch && typeof body.patch === "object" ? body.patch : body;
         const model = found.model;
-        if (patch.enabled !== undefined) model.enabled = !!patch.enabled;
+        if (patch.enabled !== undefined) {
+          model.enabled = !!patch.enabled;
+          if (model.enabled) model.deadUntil = 0;
+        }
         if (patch.chat !== undefined) model.chat = !!patch.chat;
         if (patch.image !== undefined) model.image = !!patch.image;
+        if (patch.vision !== undefined) model.vision = !!patch.vision;
         if (patch.reasoning !== undefined) model.reasoning = !!patch.reasoning;
         if (patch.quality !== undefined) model.quality = clamp(Number(patch.quality) || 0, 0, 1);
         if (patch.priority !== undefined) model.priority = clamp(Number(patch.priority) || 100, 0, 1000);
         if (patch.name !== undefined) model.name = String(patch.name).trim().slice(0, 120) || model.remoteId;
+        if (patch.neverUse !== undefined) {
+          model.neverUse = !!patch.neverUse;
+          const key = model.key || `${found.provider.id}::${model.remoteId}`;
+          s.ratings ||= {};
+          s.ratings[key] = { ...(s.ratings[key] || {}), neverUse: !!patch.neverUse };
+        }
         if (!model.chat && !model.image) throw new HttpError(400, "A model must support chat or image.", "bad_model");
         if (model.enabled === false) {
           const key = model.key || `${found.provider.id}::${model.remoteId}`;
@@ -1064,10 +1474,22 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
             const found = findModel(String(k));
             if (found && found.model.chat && found.model.enabled !== false) valid.push(String(k));
           }
-          cur.panel = [...new Set(valid)].slice(0, 6);
+          cur.panel = [...new Set(valid)].slice(0, 5);
         }
-        if (f.k !== undefined) cur.k = clamp(Math.round(Number(f.k) || 3), 1, 6);
-        if (f.quorum !== undefined) cur.quorum = clamp(Math.round(Number(f.quorum) || 0), 0, 6);
+        if (f.slots && typeof f.slots === "object") {
+          cur.slots ||= { code: [], think: [], chat: [] };
+          for (const slot of ["code", "think", "chat"]) {
+            if (!Array.isArray(f.slots[slot])) continue;
+            const valid = [];
+            for (const k of f.slots[slot]) {
+              const found = findModel(String(k));
+              if (found && found.model.chat && found.model.enabled !== false) valid.push(String(k));
+            }
+            cur.slots[slot] = [...new Set(valid)].slice(0, 5);
+          }
+        }
+        if (f.k !== undefined) cur.k = clamp(Math.round(Number(f.k) || 3), 1, 5);
+        if (f.quorum !== undefined) cur.quorum = clamp(Math.round(Number(f.quorum) || 0), 0, 5);
         if (f.strategy !== undefined) cur.strategy = "synthesize";
         if (f.judgeModelId !== undefined) {
           const id = String(f.judgeModelId || "");
@@ -1145,6 +1567,13 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
           const text = String(body.content || "").trim();
           if (!text) throw new HttpError(400, "Skill content cannot be empty.", "bad_skill");
           skill.content = text.slice(0, 300000);
+          const parsed = parseSkillMarkdown(skill.content, skill.name);
+          skill.displayName = parsed.displayName;
+          if (body.description === undefined) skill.description = parsed.description;
+          skill.tags = parsed.tags;
+          skill.triggers = parsed.triggers;
+          skill.preferredMode = parsed.preferredMode;
+          skill.sections = parsed.sections;
         }
         skill.updatedAt = Date.now();
         store.saveNow();
@@ -1246,13 +1675,144 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
       return jsonResponse(res, 405, { ok: false, error: { message: "Method not allowed." } });
     }
 
-    if (pathname === "/api/media" && method === "GET") {
-      return jsonResponse(res, 200, { ok: true, given: chatStore.listMedia() }, { "Cache-Control": "no-store" });
+    if ((pathname === "/api/media" || pathname === "/api/storage")) {
+      if (method === "GET") {
+        return jsonResponse(res, 200, { ok: true, given: chatStore.listMedia() }, { "Cache-Control": "no-store" });
+      }
+      if (method === "POST") {
+        const body = await readJson(req);
+        if (!String(body.content || "").trim() && !String(body.url || "").trim() && !String(body.prompt || "").trim()) {
+          throw new HttpError(400, "Storage content, url, or prompt is required.", "bad_storage");
+        }
+        const item = chatStore.saveStorageItem({
+          kind: body.kind,
+          source: body.source || "stored",
+          title: body.title,
+          lang: body.lang,
+          content: body.content,
+          url: body.url,
+          mime: body.mime,
+          prompt: body.prompt,
+          chatId: body.chatId,
+          msgId: body.msgId,
+        });
+        return jsonResponse(res, 201, { ok: true, item, given: chatStore.listMedia() });
+      }
+      return jsonResponse(res, 405, { ok: false, error: { message: "Method not allowed." } });
     }
 
-    if ((m = pathname.match(/^\/api\/media\/([^/]+)$/)) && method === "DELETE") {
-      if (!chatStore.deleteMedia(m[1])) throw new HttpError(404, "Media not found.", "not_found");
-      return jsonResponse(res, 200, { ok: true });
+    if ((m = pathname.match(/^\/api\/(?:media|storage)\/([^/]+)$/)) && method === "DELETE") {
+      if (!chatStore.deleteMedia(decodeURIComponent(m[1]))) throw new HttpError(404, "Storage item not found.", "not_found");
+      return jsonResponse(res, 200, { ok: true, given: chatStore.listMedia() });
+    }
+
+    /* ----------------------------- Cross-chat Memory API (MiniSearch + SQLite) ----------------------------- */
+
+    if (pathname === "/api/memory") {
+      if (method === "GET") {
+        const qStr = url.searchParams.get("q") || "";
+        const items = qStr ? chatStore.memory.recall(qStr, { limit: 40 }) : chatStore.memory.list({ limit: 100 });
+        return jsonResponse(res, 200, { ok: true, items, stats: chatStore.memory.stats(), bloodBrowser: hasBloodBrowser(), memoryEngine: MEMORY_ENGINE, agentEngine: AGENT_ENGINE }, { "Cache-Control": "no-store" });
+      }
+      if (method === "POST") {
+        const body = await readJson(req);
+        const content = String(body.content || "").trim();
+        if (!content) throw new HttpError(400, "Memory content is required.", "bad_memory");
+        const item = chatStore.memory.add({ content, kind: body.kind === "fact" ? "fact" : "pinned", role: "user", tags: body.tags || "", importance: 3.0 });
+        return jsonResponse(res, 201, { ok: true, item, stats: chatStore.memory.stats() });
+      }
+      return jsonResponse(res, 405, { ok: false, error: { message: "Method not allowed." } });
+    }
+    if (pathname === "/api/memory/search" && method === "POST") {
+      const body = await readJson(req);
+      const items = chatStore.memory.recall(String(body.query || ""), { limit: Number(body.limit) || 12 });
+      return jsonResponse(res, 200, { ok: true, items });
+    }
+    if (pathname === "/api/memory/clear" && method === "POST") {
+      chatStore.memory.clearAll();
+      return jsonResponse(res, 200, { ok: true, stats: chatStore.memory.stats() });
+    }
+    if ((m = pathname.match(/^\/api\/memory\/([^/]+)$/)) && method === "DELETE") {
+      if (!chatStore.memory.remove(m[1])) throw new HttpError(404, "Memory not found.", "not_found");
+      return jsonResponse(res, 200, { ok: true, stats: chatStore.memory.stats() });
+    }
+
+    /* ----------------------------- Connectors API (Google Workspace + GitHub) ----------------------------- */
+
+    if (pathname === "/api/connectors/config" && method === "GET") {
+      const fb = getFirebaseConfig();
+      return jsonResponse(res, 200, {
+        ok: true,
+        firebase: fb,
+        scopes: SCOPES,
+      }, { "Cache-Control": "no-store" });
+    }
+
+    if (pathname === "/api/connectors/drive" && method === "GET") {
+      const authHeader = req.headers["authorization"] || "";
+      const token = authHeader.replace(/^Bearer\s+/i, "");
+      const q = url.searchParams.get("q") || "trashed = false";
+      const pageSize = Number(url.searchParams.get("pageSize")) || 20;
+      const data = await proxyDriveFiles(token, { q, pageSize });
+      return jsonResponse(res, 200, { ok: true, data });
+    }
+
+    if (pathname === "/api/connectors/drive/upload" && method === "POST") {
+      const authHeader = req.headers["authorization"] || "";
+      const token = authHeader.replace(/^Bearer\s+/i, "");
+      const body = await readJson(req);
+      const data = await proxyDriveUpload(token, {
+        name: body.name,
+        mimeType: body.mimeType,
+        content: body.content,
+      });
+      return jsonResponse(res, 201, { ok: true, data });
+    }
+
+    if (pathname === "/api/connectors/gmail" && method === "GET") {
+      const authHeader = req.headers["authorization"] || "";
+      const token = authHeader.replace(/^Bearer\s+/i, "");
+      const q = url.searchParams.get("q") || "";
+      const maxResults = Number(url.searchParams.get("maxResults")) || 15;
+      const data = await proxyGmailMessages(token, { q, maxResults });
+      return jsonResponse(res, 200, { ok: true, data });
+    }
+
+    if (pathname === "/api/connectors/gmail/draft" && method === "POST") {
+      const authHeader = req.headers["authorization"] || "";
+      const token = authHeader.replace(/^Bearer\s+/i, "");
+      const body = await readJson(req);
+      const data = await proxyGmailDraft(token, {
+        to: body.to,
+        subject: body.subject,
+        body: body.body,
+      });
+      return jsonResponse(res, 201, { ok: true, data });
+    }
+
+    if (pathname === "/api/connectors/github" && method === "GET") {
+      const authHeader = req.headers["authorization"] || "";
+      const token = authHeader.replace(/^Bearer\s+/i, "") || url.searchParams.get("token") || "";
+      const q = url.searchParams.get("q") || "topic:artificial-intelligence";
+      const limit = Number(url.searchParams.get("limit")) || 15;
+      const data = await proxyGitHubSearch({ q, token, limit });
+      return jsonResponse(res, 200, { ok: true, data });
+    }
+
+    /* ----------------------------- Agent tool approval execution ----------------------------- */
+
+    if (pathname === "/api/agent/tool" && method === "POST") {
+      const body = await readJson(req);
+      const action = { tool: String(body.tool || ""), args: body.args || {}, reason: String(body.reason || "") };
+      const result = await executeAgentTool(action, {
+        root: ROOT,
+        memory: chatStore.memory,
+        listProjectFiles,
+        readProjectFile,
+        projectPath,
+        relToRoot,
+      });
+      return jsonResponse(res, result.ok ? 200 : 400, result);
     }
 
     if (pathname === "/api/images/generate" && method === "POST") {
@@ -1264,12 +1824,58 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
       if (!img) throw new HttpError(404, "Image not found.", "not_found");
       s.images = s.images.filter((i) => i.id !== img.id);
       if (img.file) {
+        chatStore.markMediaDeleted(`/generated/${path.basename(img.file)}`);
         try {
           fs.unlinkSync(path.join(dataDir, "generated", path.basename(img.file)));
         } catch {}
       }
       store.saveNow();
       return jsonResponse(res, 200, { ok: true, state: snapshot(origin) });
+    }
+
+    /* ----------------------------- Background task agent ----------------------------- */
+
+    if (pathname === "/api/tasks" && method === "GET") {
+      return jsonResponse(res, 200, { ok: true, tasks: tasks.list(), stats: tasks.stats() });
+    }
+    if (pathname === "/api/tasks" && method === "POST") {
+      const body = await readJson(req);
+      const prompt = String(body.prompt || "").trim();
+      if (!prompt) throw new HttpError(400, "Enter a task prompt first.", "bad_prompt");
+      const task = tasks.create({
+        prompt,
+        title: body.title || "",
+        model: body.model || "auto",
+        mode: body.mode || "agent",
+        webSearch: !!body.webSearch,
+        priority: Number(body.priority) || 0,
+      });
+      return jsonResponse(res, 201, { ok: true, task, tasks: tasks.list(), stats: tasks.stats() });
+    }
+    if (pathname === "/api/tasks/pause" && method === "POST") {
+      return jsonResponse(res, 200, { ok: true, stats: tasks.pause(), tasks: tasks.list() });
+    }
+    if (pathname === "/api/tasks/resume" && method === "POST") {
+      return jsonResponse(res, 200, { ok: true, stats: tasks.resume(), tasks: tasks.list() });
+    }
+    const taskAction = pathname.match(/^\/api\/tasks\/([^/]+)\/(cancel|retry)$/);
+    if (taskAction && method === "POST") {
+      const id = decodeURIComponent(taskAction[1]);
+      const action = taskAction[2];
+      const task = action === "cancel" ? tasks.cancel(id) : tasks.retry(id);
+      if (!task) throw new HttpError(404, "Task not found.", "not_found");
+      return jsonResponse(res, 200, { ok: true, task, tasks: tasks.list(), stats: tasks.stats() });
+    }
+    const taskById = pathname.match(/^\/api\/tasks\/([^/]+)$/);
+    if (taskById && method === "GET") {
+      const task = tasks.find(decodeURIComponent(taskById[1]));
+      if (!task) throw new HttpError(404, "Task not found.", "not_found");
+      return jsonResponse(res, 200, { ok: true, task });
+    }
+    if (taskById && method === "DELETE") {
+      const ok = tasks.remove(decodeURIComponent(taskById[1]));
+      if (!ok) throw new HttpError(404, "Task not found.", "not_found");
+      return jsonResponse(res, 200, { ok: true, tasks: tasks.list(), stats: tasks.stats() });
     }
 
     /* ----------------------------- Tools: terminal, files, browser ----------------------------- */
@@ -1387,10 +1993,11 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
         u = new URL(target);
       } catch {}
       if (!u || !/^https?:$/.test(u.protocol)) {
-        return sendHtmlPage(res, 400, "Cannot open this link", "Use a full http or https URL, for example https://example.com.");
+        return sendHtmlPage(res, 400, "Cannot open this link", "Use a full http or https URL, a port like :5173, or search Google.");
       }
+      const isLocalPort = /^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)$/i.test(u.hostname);
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 20000);
+      const timer = setTimeout(() => ctrl.abort(), isLocalPort ? 6000 : 20000);
       let upstream;
       try {
         upstream = await fetch(u.toString(), {
@@ -1404,6 +2011,10 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
         });
       } catch (e) {
         clearTimeout(timer);
+        if (isLocalPort) {
+          const portLabel = u.port || (u.protocol === "https:" ? "443" : "80");
+          return sendHtmlPage(res, 502, `Nothing running on port ${portLabel}`, `Start your dev server on ${u.origin} first, then click Reload.`);
+        }
         return sendHtmlPage(res, 502, "Cannot open this link", `The site did not answer (${String(e?.message || "network error").slice(0, 120)}). Check the URL and your connection.`);
       }
       clearTimeout(timer);
@@ -1432,6 +2043,66 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
       res.writeHead(200, { "Content-Type": passthrough, "Cache-Control": "no-store", "Content-Length": buf.length });
       res.end(buf);
       return;
+    }
+
+    if (pathname === "/api/preview/live") {
+      if (method === "GET") {
+        const raw = livePreview?.html || "<!doctype html><html><body><p>No preview running yet.</p></body></html>";
+        res.writeHead(200, {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+          "Content-Length": Buffer.byteLength(raw, "utf8"),
+        });
+        res.end(raw);
+        return;
+      }
+      if (method === "PUT" || method === "POST") {
+        const body = await readJson(req);
+        const html = String(body.html || "").trim();
+        if (!html) throw new HttpError(400, "HTML content is required.", "bad_preview");
+        if (Buffer.byteLength(html, "utf8") > 3_000_000) throw new HttpError(413, "Preview HTML too large (over 3 MB).", "too_big");
+        livePreview = {
+          html,
+          title: String(body.title || "Canvas Preview").slice(0, 100),
+          updatedAt: Date.now(),
+        };
+        const port = url.port ? Number(url.port) : (url.protocol === "https:" ? 443 : 3000);
+        return jsonResponse(res, 200, {
+          ok: true,
+          port,
+          title: livePreview.title,
+          url: "/api/preview/live",
+          fullUrl: `${origin}/api/preview/live`,
+          updatedAt: livePreview.updatedAt,
+        });
+      }
+      return jsonResponse(res, 405, { ok: false, error: { message: "Method not allowed." } });
+    }
+
+    if (pathname === "/api/ports" && method === "GET") {
+      const common = [3000, 3001, 4000, 4173, 4200, 5000, 5173, 5174, 8000, 8080, 8081, 8888, 9000];
+      const probePort = (port) =>
+        new Promise((resolve) => {
+          const sock = net.createConnection({ host: "127.0.0.1", port });
+          let settled = false;
+          const finish = (open) => {
+            if (settled) return;
+            settled = true;
+            try { sock.destroy(); } catch {}
+            resolve(open ? port : 0);
+          };
+          sock.setTimeout(180);
+          sock.once("connect", () => finish(true));
+          sock.once("timeout", () => finish(false));
+          sock.once("error", () => finish(false));
+        });
+      const found = (await Promise.all(common.map(probePort))).filter(Boolean);
+      const ports = found.map((port) => ({
+        port,
+        url: `http://localhost:${port}`,
+        label: port === 3000 ? "FusionRelay" : `Port ${port}`,
+      }));
+      return jsonResponse(res, 200, { ok: true, ports });
     }
 
     return jsonResponse(res, 404, { ok: false, error: { message: `Unknown API endpoint ${method} ${pathname}.`, code: "not_found" } });
@@ -1493,8 +2164,11 @@ export function createApp({ dataDir = path.join(ROOT, "data") } = {}) {
     }
   });
 
-  // Close the chat database when the HTTP server stops, so data files can be removed or copied.
-  server.on("close", () => chatStore.close());
+  // Close the chat database and task queue when the HTTP server stops.
+  server.on("close", () => {
+    chatStore.close();
+    tasks.close();
+  });
 
-  return { server, store, chatStore, router, secure, snapshot, publicProvider };
+  return { server, store, chatStore, router, tasks, secure, snapshot, publicProvider };
 }

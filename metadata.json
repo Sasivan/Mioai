@@ -1,0 +1,5 @@
+{
+  "name": "FusionRelay",
+  "description": "Self-hosted OpenAI-compatible LLM router. A decision model routes each task to the best rated model, with backups, fusion, and installable skills.",
+  "requestFramePermissions": []
+}

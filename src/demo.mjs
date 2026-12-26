@@ -225,11 +225,13 @@ export function demoDraft(remoteId, prompt, messages) {
 
   // Preview requests for images, PDFs, documents, and live sites.
   const lower = raw.toLowerCase();
-  const showAsk = /\b(show|open|preview|view|display|render|embed|see|test|check|give|demo|sample)\b/i.test(raw);
+  const showAsk = /\b(show|open|preview|view|display|render|embed|see|give|demo|sample)\b/i.test(raw);
   const makeAsk = /\b(write|make|create|build|generate|draw|draft|find)\b/i.test(raw);
-  if (/\bpdf\b/.test(lower)) return pdfAnswer();
-  if (/\b(image|images|photo|picture|pic|illustration|artwork|logo)\b/.test(lower) && (showAsk || makeAsk)) return imageAnswer(raw);
-  if (/\b(doc|docs|document|report|readme|markdown|brief|notes?|letter|resume)\b/.test(lower) && (showAsk || makeAsk)) return docAnswer();
+  const sampleAsk = /\b(sample|demo|example|preview)\b/i.test(raw);
+  const asksWhy = /^\s*(why|how|what|is|are|does|do|can|could|should|when|where|who)\b/i.test(raw) && !showAsk;
+  if (!asksWhy && /\bpdf\b/.test(lower) && (sampleAsk || (showAsk && /\b(pdf\s+(report|doc|document|file)|a\s+pdf|sample\s+pdf)\b/i.test(lower)))) return pdfAnswer();
+  if (!asksWhy && /\b(image|images|photo|picture|pic|illustration|artwork|logo)\b/.test(lower) && (sampleAsk || (/\bshow(\s+me)?\s+(an?|the)\s+(image|photo|picture|pic|illustration|artwork|logo)\b/i.test(raw)))) return imageAnswer(raw);
+  if (!asksWhy && /\b(doc|docs|document|report|readme|markdown|brief|notes?|letter|resume)\b/.test(lower) && sampleAsk && (showAsk || makeAsk)) return docAnswer();
   if (/https?:\/\//i.test(raw) && showAsk) return siteAnswer(raw);
   if (/\b(site|website|web ?page|url|link)\b/.test(lower) && /\b(show|open|preview|view|display|visit|embed)\b/i.test(raw)) return siteAnswer(raw);
 
@@ -288,7 +290,7 @@ Build the narrow version first, measure it with real inputs, and let the data gu
 export function demoJudge(prompt) {
   const text = String(prompt || "");
   const draftBlocks = [];
-  const re = /### Draft\s+\d+\s+—\s+([^\n]+)\n([\s\S]*?)(?=\n### Draft\s+\d+\s+—|\n(?:Write|Produce|Now write) the final answer|\s*$)/gi;
+  const re = /### Draft\s+\d+\s+—\s+([^\n]+)\n([\s\S]*?)(?=\n### Draft\s+\d+\s+—|\n(?:Write|Produce|Now write|Synthesize) the (?:final|single best) answer|\s*$)/gi;
   let m;
   while ((m = re.exec(text)) !== null) {
     draftBlocks.push({ model: m[1].trim(), body: m[2].trim() });
@@ -381,10 +383,11 @@ export function demoChatText({ remoteId, messages }) {
     const { preset, reason } = heuristicPreset(prompt);
     return JSON.stringify({ preset, reason });
   }
-  // Task router: classify the request as image, code, long, or chat.
+  // Task router: classify the request as image, vision, code, long, or chat with complexity.
   if (/FUSIONRELAY_TASK_ROUTER/.test(system)) {
     const { task, confidence, reason } = heuristicTask(prompt);
-    return JSON.stringify({ task, confidence, reason });
+    const complexity = task === "long" || String(prompt || "").length > 420 ? "complex" : task === "code" ? "moderate" : String(prompt || "").length < 60 ? "simple" : "moderate";
+    return JSON.stringify({ task, complexity, confidence, reason });
   }
   // Model rater: mark every listed model for image, code, long text and chat.
   if (/FUSIONRELAY_MODEL_RATER/.test(system)) {
@@ -410,7 +413,7 @@ export function demoChatText({ remoteId, messages }) {
   if (/typed decision model/i.test(system)) {
     return JSON.stringify({ answers: demoDecisionAnswers(prompt) });
   }
-  if (/fusion judge/i.test(system)) {
+  if (/fusion judge|decision judge|mixture-of-agents aggregator/i.test(system)) {
     return demoJudge(prompt);
   }
   return demoDraft(remoteId, prompt, list);

@@ -133,7 +133,10 @@ export function createStore(dataDir, secure) {
   }
 
   function addLog(entry) {
-    const log = { id: "log_" + Math.random().toString(36).slice(2, 10), ts: Date.now(), ...entry };
+    const pt = Number(entry?.promptTokens) || 0;
+    const ct = Number(entry?.completionTokens) || 0;
+    const totalTokens = Number(entry?.totalTokens) || (pt + ct);
+    const log = { id: "log_" + Math.random().toString(36).slice(2, 10), ts: Date.now(), ...entry, ...(totalTokens > 0 ? { totalTokens } : {}) };
     state.logs.unshift(log);
     if (state.logs.length > MAX_LOGS) state.logs.length = MAX_LOGS;
     return log;

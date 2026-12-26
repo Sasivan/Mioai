@@ -6,10 +6,25 @@
   "description": "Self-hosted OpenAI-compatible LLM router with decision routing, fusion synthesis, continuous key rotation, and a live image studio.",
   "scripts": {
     "start": "node server.mjs",
-    "dev": "node --watch server.mjs",
+    "dev": "node server.mjs",
+    "build": "node --check server.mjs",
+    "lint": "node --check server.mjs src/*.mjs public/app.js",
     "test": "node --test test/smoke.test.mjs"
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "@mozilla/readability": "^0.6.0",
+    "@openai/agents": "^0.25.0",
+    "@orama/orama": "^3.1.18",
+    "cheerio": "^1.2.0",
+    "duck-duck-scrape": "^2.2.7",
+    "firebase": "^13.5.1",
+    "linkedom": "^0.18.15",
+    "minisearch": "^7.3.0",
+    "p-queue": "^10.0.0",
+    "turndown": "^7.2.5",
+    "zod": "^4.6.7"
   }
 }
