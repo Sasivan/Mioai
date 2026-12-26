@@ -1,0 +1,15 @@
+{
+  "name": "fusionrelay",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Self-hosted OpenAI-compatible LLM router with decision routing, fusion synthesis, continuous key rotation, and a live image studio.",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs",
+    "test": "node --test test/smoke.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
